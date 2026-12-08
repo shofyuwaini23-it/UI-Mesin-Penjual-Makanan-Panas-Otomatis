@@ -3,11 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Konfirmasi Pesanan - TAREMPA</title>
+    <title>Konfirmasi Pesanan</title>
     <link rel="stylesheet" href="{{ asset('css/kiosk-10inch.css') }}">
     <link rel="stylesheet" href="{{ asset('css/catalog.css') }}">
     <style>
-
 * {
     box-sizing: border-box;
 }
@@ -76,15 +75,16 @@ body {
     height: 42px;
     border: none;
     border-radius: 10px;
-    background: #E8D9C8;
-    color: #211F1C;
+    background: #fff0df;
+    color: #432718;
     font-size: 25px;
     cursor: pointer;
     transition: 0.2s ease;
 }
 
 .checkout-close:hover {
-    background: #D8C3AC;
+    background: #F15A24;
+    color: #FFFFFF;
 }
 
 .payment-step {
@@ -137,7 +137,7 @@ body {
     justify-content: space-between;
     padding: 10px 0 15px;
     border-bottom: 1px solid #D8C8B8;
-    font-size: 17px;
+    font-size: 19px;
     color: #51483F;
 }
 
@@ -153,13 +153,13 @@ body {
     padding: 15px;
     border: 1px solid #E8D9C8;
     border-radius: 12px;
-    background: #E8D9C8;
+    background: #FFF4E9;
     color: #211F1C;
 }
 
 .checkout-total-card small {
     display: block;
-    font-size: 11px;
+    font-size: 14px;
     font-weight: 700;
     letter-spacing: 0.5px;
     color: #51483F;
@@ -173,13 +173,13 @@ body {
 
 .checkout-total-card p {
     margin: 0;
-    font-size: 12px;
+    font-size: 16px;
     color: #6B625A;
 }
 
 .checkout-question {
     margin: 16px 0 10px;
-    font-size: 14px;
+    font-size: 18px;
     font-weight: 600;
     color: #211F1C;
 }
@@ -253,7 +253,7 @@ body {
 }
 
 .payment-total-card small {
-    font-size: 15px;
+    font-size: 18px;
     font-weight: 700;
 }
 
@@ -535,16 +535,18 @@ body {
 
                 <div class="checkout-actions">
 
+                    {{-- TOMBOL UBAH: KEMBALI KE DETAIL MENU --}}
                     <button type="button"
                             class="checkout-button checkout-edit"
-                            onclick="closeCheckout()">
-                        UBAH ✎
+                            onclick="editOrder()">
+                        UBAH
                     </button>
 
+                    {{-- TOMBOL LANJUT: PILIH METODE PEMBAYARAN --}}
                     <button type="button"
                             class="checkout-button checkout-next"
                             onclick="showPaymentStep()">
-                        LANJUT →
+                        LANJUT
                     </button>
 
                 </div>
@@ -620,8 +622,11 @@ body {
                                 ke nomor VA.
                             </small>
                         </div>
+
                         <span class="payment-arrow">›</span>
+
                     </label>
+
                 </div>
             </div>
         </div>
@@ -643,10 +648,12 @@ body {
 
     @php
         $checkoutBackUrl = route('products.show', $product['id']);
+        $catalogUrl = route('products.index');
     @endphp
 
     <script>
         const checkoutBackUrl = @json($checkoutBackUrl);
+        const catalogUrl = @json($catalogUrl);
 
         // Berpindah ke tahap pilih metode pembayaran
         function showPaymentStep() {
@@ -682,9 +689,14 @@ body {
             }
         }
 
-        // Kembali ke detail menu
-        function closeCheckout() {
+        // Tombol UBAH: kembali ke detail menu
+        function editOrder() {
             window.location.href = checkoutBackUrl;
+        }
+
+        // Tombol X: kembali langsung ke katalog
+        function closeCheckout() {
+            window.location.href = catalogUrl;
         }
 
         // Menutup modal QRIS atau VA
@@ -693,6 +705,7 @@ body {
             document.getElementById('vaModal').classList.remove('show');
         }
     </script>
+
     <script src="{{ asset('js/kiosk-viewport.js') }}"></script>
 </body>
 </html>
