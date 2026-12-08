@@ -10,14 +10,17 @@
         * {
             box-sizing: border-box;
         }
+
         body {
             margin: 0;
         }
+
         .catalog-background {
             filter: blur(3px);
             pointer-events: none;
             user-select: none;
         }
+
         /* Lapisan modal */
         .detail-overlay {
             position: fixed;
@@ -54,19 +57,34 @@
             font-size: 30px;
         }
 
+        /* Tombol close: kondisi normal krem dan X hitam */
         .close {
             border: 0;
             border-radius: 10px;
             padding: 8px 12px;
-            background: #fff0df;
+            background: #fff0df !important;
             font-size: 25px;
-            color: #432718;
+            color: #000000 !important;
             cursor: pointer;
+            transition: background 0.2s ease, color 0.2s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Tombol close saat disentuh atau dipilih */
+        .close:hover,
+        .close:active,
+        .close:focus {
+            background: #f4511e !important;
+            color: #ffffff !important;
+        }
+
+        .close:focus {
+            outline: none;
         }
 
         .food {
             width: 100%;
-            height: 300px;
+            height: 282px;
             object-fit: cover;
             border-radius: 14px;
         }
@@ -90,10 +108,18 @@
             white-space: nowrap;
         }
 
+        /* Card stok tersedia */
         .stock {
-            margin-top: 8px;
-            color: #8b755f;
+            display: inline-block;
+            margin-top: 10px;
+            margin-bottom: 10px;
+            padding: 5px 10px;
+            border: 1px solid #b8e6c1;
+            border-radius: 8px;
+            background: #e4f8e8;
+            color: #267a3e;
             font-size: 14px;
+            font-weight: 500;
         }
 
         .description {
@@ -108,17 +134,68 @@
             padding: 14px;
             border: 1px solid #efddca;
             border-radius: 12px;
-            background: #fffaf4;
+            background: #fffaf4 !important;
             text-align: left;
             font-size: 17px;
-            color: #432718;
+            color: #432718 !important;
             cursor: pointer;
+            transition: background 0.2s ease, color 0.2s ease,
+                border-color 0.2s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Tombol nutrisi tetap cream saat disentuh atau dipilih */
+        .nutrition:hover,
+        .nutrition:active,
+        .nutrition:focus {
+            background: #fffaf4 !important;
+            border-color: #efddca !important;
+            color: #432718 !important;
+        }
+
+        .nutrition:focus {
+            outline: none;
+        }
+
+        .nutrition-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            font-weight: bold;
+        }
+
+        .nutrition-arrow {
+            width: 22px;
+            height: 22px;
+            flex-shrink: 0;
+            transition: transform 0.3s ease, filter 0.2s ease;
+        }
+
+        /* Panah tetap dengan warna normal saat tombol nutrisi disentuh */
+        .nutrition:hover .nutrition-arrow,
+        .nutrition:active .nutrition-arrow,
+        .nutrition:focus .nutrition-arrow {
+            filter: none;
+        }
+
+        .nutrition.open .nutrition-arrow {
+            transform: rotate(180deg);
         }
 
         .nutrition small {
             display: block;
-            margin-top: 5px;
-            color: #897f75;
+            margin-top: 7px;
+            color: #897f75 !important;
+            font-weight: normal;
+            transition: color 0.2s ease;
+        }
+
+        /* Teks kecil tetap dengan warna normal saat tombol nutrisi disentuh */
+        .nutrition:hover small,
+        .nutrition:active small,
+        .nutrition:focus small {
+            color: #897f75 !important;
         }
 
         /* Detail kandungan nutrisi */
@@ -133,7 +210,7 @@
 
         .nutrition-heading {
             margin: 0 0 10px;
-            font-size: 11px;
+            font-size: 16px;
             color: #89715e;
         }
 
@@ -155,12 +232,12 @@
 
         .nutrition-item span {
             color: #89715e;
-            font-size: 20px;
+            font-size: 18px;
         }
 
         .nutrition-item b {
             color: #432718;
-            font-size: 16px;
+            font-size: 17px;
         }
 
         .nutrition-empty {
@@ -192,12 +269,12 @@
         }
 
         .quantity button {
-            width: 32px;
-            height: 32px;
+            width: 33px;
+            height: 33px;
             border: 0;
             border-radius: 50%;
             background: #ffe5c6;
-            font-size: 18px;
+            font-size: 20px;
             cursor: pointer;
         }
 
@@ -214,6 +291,7 @@
             background: #432718;
             color: white;
             font-weight: bold;
+            font-size: 19px;
             cursor: pointer;
         }
 
@@ -291,9 +369,19 @@
             <button
                 type="button"
                 class="nutrition"
+                id="nutritionButton"
                 onclick="toggleNutrition()"
             >
-                Kandungan Nutrisi ⓘ
+                <span class="nutrition-title">
+                    <span>Kandungan Nutrisi</span>
+
+                    <img
+                        class="nutrition-arrow"
+                        src="{{ asset('images/icons/chevron-down.svg') }}"
+                        alt="Panah buka informasi nutrisi"
+                    >
+                </span>
+
                 <small>Lihat informasi nutrisi menu</small>
             </button>
 
@@ -364,14 +452,13 @@
                     class="buy"
                     onclick="buyProduct()"
                 >
-                    BELI → Rp<span id="totalPrice">{{ number_format($product['price'], 0, ',', '.') }}</span>
+                    BELI  Rp<span id="totalPrice">{{ number_format($product['price'], 0, ',', '.') }}</span>
                 </button>
             </div>
         </main>
     </div>
 
     <script>
-        
     let quantity = 1;
 
     const price = {{ $product['price'] }};
@@ -406,6 +493,7 @@
     // Membuka dan menutup informasi nutrisi
     function toggleNutrition() {
         document.getElementById('nutrition').classList.toggle('open');
+        document.getElementById('nutritionButton').classList.toggle('open');
     }
 
     // Memperbarui jumlah dan total harga
@@ -450,6 +538,7 @@
         window.location.href = url.toString();
     }
     </script>
+
     <script src="{{ asset('js/kiosk-viewport.js') }}"></script>
 </body>
 </html>

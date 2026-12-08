@@ -46,7 +46,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // STATE
     // =====================================
 
-    const INACTIVITY_TIME = 30000;
+    const INACTIVITY_TIME = 1500;
 
     let inactivityTimer = null;
     let popupAlreadyShown = false;
