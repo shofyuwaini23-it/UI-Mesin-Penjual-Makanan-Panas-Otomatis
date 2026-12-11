@@ -378,6 +378,12 @@ body {
     font-size: 22px;
 }
 
+.payment-icon img {
+    width: 30px;
+    height: 30px;
+    object-fit: contain;
+}
+
 .payment-info {
     flex: 1;
     min-width: 0;
@@ -386,19 +392,29 @@ body {
 .payment-info strong {
     display: block;
     margin-bottom: 5px;
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 700;
 }
 
 .payment-info small {
     display: block;
-    font-size: 10px;
+    font-size: 13px;
     line-height: 1.4;
 }
 
+/* IKON PANAH KANAN */
+
 .payment-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     flex-shrink: 0;
-    font-size: 22px;
+}
+
+.payment-arrow img {
+    width: 22px;
+    height: 22px;
+    object-fit: contain;
 }
 
 /* TOMBOL KEMBALI */
@@ -586,7 +602,10 @@ body {
                                onchange="confirmPayment('qris')">
 
                         <div class="payment-icon">
-                            ▦
+                            <img
+                                src="{{ asset('images/icons/qr-code.svg') }}"
+                                alt="Ikon QRIS"
+                            >
                         </div>
 
                         <div class="payment-info">
@@ -598,7 +617,12 @@ body {
                             </small>
                         </div>
 
-                        <span class="payment-arrow">›</span>
+                        <span class="payment-arrow">
+                            <img
+                                src="{{ asset('images/icons/chevron-right.svg') }}"
+                                alt="Lanjut"
+                            >
+                        </span>
 
                     </label>
 
@@ -611,7 +635,10 @@ body {
                                onchange="confirmPayment('va')">
 
                         <div class="payment-icon">
-                            ♧
+                            <img
+                                src="{{ asset('images/icons/wallet.svg') }}"
+                                alt="Ikon Virtual Account"
+                            >
                         </div>
 
                         <div class="payment-info">
@@ -623,7 +650,12 @@ body {
                             </small>
                         </div>
 
-                        <span class="payment-arrow">›</span>
+                        <span class="payment-arrow">
+                            <img
+                                src="{{ asset('images/icons/chevron-right.svg') }}"
+                                alt="Lanjut"
+                            >
+                        </span>
 
                     </label>
 
