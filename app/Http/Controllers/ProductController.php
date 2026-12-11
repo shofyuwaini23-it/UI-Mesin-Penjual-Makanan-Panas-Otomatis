@@ -2,106 +2,115 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\VendingApiService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Throwable;
 
 class ProductController extends Controller
 {
-    private function products()
+    protected VendingApiService $vendingApi;
+
+    public function __construct(VendingApiService $vendingApi)
     {
-        return [
-            [
-                'id' => 1,
-                'name' => 'Mie Tarempa',
-                'price' => 23000,
-                'category' => 'makanan',
-                'recommended' => true,
-                'image' => 'https://www.finnafood.com/blog/wp-content/uploads/2024/07/resep-mie-tarempa.jpg',
-                'description' => 'Mie pipih khas Tarempa dengan kecap gurih, telur, tauge, daun bawang, dan bawang renyah.',
-                'nutrition' => [
-                    'kalori' => 450,
-                    'karbohidrat' => 65,
-                    'lemak' => 14,
-                    'protein' => 18,
-                ],
-            ],
-            [
-                'id' => 2,
-                'name' => 'Mie Tarempa Ayam',
-                'price' => 23000,
-                'category' => 'makanan',
-                'recommended' => true,
-                'image' => 'https://i0.wp.com/resepkoki.id/wp-content/uploads/2021/03/Resep-Mie-Tarempa.jpg?fit=996%2C1328&ssl=1',
-                'description' => 'Mie Tarempa dengan daging ayam.',
-                'nutrition' => [
-                    'kalori' => 480,
-                    'karbohidrat' => 65,
-                    'lemak' => 15,
-                    'protein' => 23,
-                ],
-            ],
-            [
-                'id' => 3,
-                'name' => 'Mie Tarempa Sapi',
-                'price' => 23000,
-                'category' => 'makanan',
-                'recommended' => false,
-                'image' => 'https://assets-a1.kompasiana.com/items/album/2019/07/12/img-3773-jpg-5d276be4097f361dce2245b2.jpg',
-                'description' => 'Mie Tarempa dengan daging sapi.',
-                'nutrition' => [
-                    'kalori' => 520,
-                    'karbohidrat' => 65,
-                    'lemak' => 19,
-                    'protein' => 26,
-                ],
-            ],
-            [
-                'id' => 4,
-                'name' => 'Mie Tarempa Seafood',
-                'price' => 23000,
-                'category' => 'makanan',
-                'recommended' => true,
-                'image' => 'https://allofresh.id/blog/wp-content/uploads/2023/05/resep-mie-tarempa-4.jpg',
-                'description' => 'Mie Tarempa dengan bahan laut.',
-                'nutrition' => [
-                    'kalori' => 490,
-                    'karbohidrat' => 65,
-                    'lemak' => 16,
-                    'protein' => 25,
-                ],
-            ],
-            [
-    'id' => 5,
-    'name' => 'Mie Tarempa Ikan',
-    'price' => 23000,
-    'category' => 'makanan',
-    'recommended' => true,
-    'image' => 'https://www.finnafood.com/blog/wp-content/uploads/2024/07/resep-mie-tarempa.jpg',
-    'description' => 'Mie pipih khas Tarempa dengan tambahan ikan, tauge, telur, daun bawang, dan bumbu gurih khas Tarempa.',
-    'nutrition' => [
-        'kalori' => 460,
-        'karbohidrat' => 65,
-        'lemak' => 14,
-        'protein' => 22,
-    ],
-],
-[
-    'id' => 6,
-    'name' => 'Luti Gendang',
-    'price' => 10000,
-    'category' => 'snack',
-    'recommended' => true,
-    'image' => 'https://cdn.digitaldesa.id/uploads/marketplace/products/285abb9eb3d31f9548a116d99ac11071.jpg',
-    'description' => 'Roti goreng khas Kepulauan Riau dengan isian abon ikan berbumbu gurih.',
-    'nutrition' => [
-        'kalori' => 250,
-        'karbohidrat' => 35,
-        'lemak' => 9,
-        'protein' => 8,
-    ],
-],
-        ];
+        $this->vendingApi = $vendingApi;
     }
 
+    /**
+     * Mengubah data API menjadi format produk aplikasi.
+     */
+    private function formatProducts(
+        array $apiProducts,
+        array $inventory = []
+    ): Collection {
+        $stockByProduct = collect($inventory)
+            ->groupBy(fn ($item) => data_get($item, 'product.id'))
+            ->map(function ($items) {
+                return $items->sum(
+                    fn ($item) => (int) ($item['available_qty'] ?? 0)
+                );
+            });
+
+        return collect($apiProducts)
+            ->filter(fn ($item) => $item['is_active'] ?? false)
+            ->map(function ($item) use ($stockByProduct) {
+
+                $categoryName = data_get(
+                    $item,
+                    'category.name',
+                    'Lainnya'
+                );
+
+                $categoryKey = str_contains(
+                    strtolower($categoryName),
+                    'snack'
+                ) ? 'snack' : 'makanan';
+
+                $productId = (int) $item['id'];
+
+                return [
+                    'id' => $productId,
+                    'name' => $item['name'],
+                    'price' => (float) $item['price'],
+                    'category' => $categoryName,
+                    'category_key' => $categoryKey,
+                    'recommended' => $item['recommended'] ?? false,
+                    'image' => $item['image'] ?? null,
+                    'description' => $item['description'] ?? '',
+                    'nutrition' => null,
+                    'stock' => (int) $stockByProduct->get($productId, 0),
+                ];
+            })
+            ->values();
+    }
+
+    /**
+     * Mengambil produk saja untuk katalog.
+     */
+    private function products(): Collection
+    {
+        try {
+            $apiProducts = $this->vendingApi->getProducts();
+
+            return $this->formatProducts($apiProducts);
+
+        } catch (Throwable $e) {
+            report($e);
+
+            abort(
+                503,
+                'Data produk belum dapat diambil dari server. Silakan coba kembali.'
+            );
+        }
+    }
+
+    /**
+     * Mengambil produk beserta inventory untuk halaman yang membutuhkan stok.
+     */
+    private function productsWithStock(): Collection
+    {
+        try {
+            $apiProducts = $this->vendingApi->getProducts();
+            $inventory = $this->vendingApi->getInventory();
+
+            return $this->formatProducts(
+                $apiProducts,
+                $inventory
+            );
+
+        } catch (Throwable $e) {
+            report($e);
+
+            abort(
+                503,
+                'Data produk atau stok belum dapat diambil dari server. Silakan coba kembali.'
+            );
+        }
+    }
+
+    /**
+     * Filter pencarian dan kategori.
+     */
     private function filterProducts($products, $search, $category)
     {
         return $products->filter(function ($product) use (
@@ -116,8 +125,8 @@ class ProductController extends Controller
 
             $matchCategory = match ($category) {
                 'recommended' => $product['recommended'],
-                'makanan' => $product['category'] === 'makanan',
-                'snack' => $product['category'] === 'snack',
+                'makanan' => $product['category_key'] === 'makanan',
+                'snack' => $product['category_key'] === 'snack',
                 default => true,
             };
 
@@ -125,9 +134,29 @@ class ProductController extends Controller
         })->values();
     }
 
+    /**
+     * Menentukan jumlah pesanan maksimal 8 dan sesuai stok.
+     */
+    private function orderQuantity(Request $request, $product)
+    {
+        $quantity = max(
+            1,
+            min(8, (int) $request->query('quantity', 1))
+        );
+
+        abort_if(
+            $product['stock'] <= 0,
+            409,
+            'Produk sedang habis.'
+        );
+
+        return min($quantity, $product['stock']);
+    }
+
     public function index(Request $request)
     {
-        $allProducts = collect($this->products());
+        // Katalog hanya mengambil data produk, tanpa inventory.
+        $allProducts = $this->products();
 
         $search = trim($request->query('search', ''));
         $category = $request->query('category', 'all');
@@ -147,12 +176,9 @@ class ProductController extends Controller
 
     public function show(Request $request, $id)
     {
-        $allProducts = collect($this->products());
+        $allProducts = $this->productsWithStock();
 
-        $product = $allProducts->firstWhere(
-            'id',
-            (int) $id
-        );
+        $product = $allProducts->firstWhere('id', (int) $id);
 
         abort_if(!$product, 404);
 
@@ -175,19 +201,14 @@ class ProductController extends Controller
 
     public function checkout(Request $request, $id)
     {
-        $allProducts = collect($this->products());
+        // Ambil data sekali saja untuk menghindari request berulang.
+        $allProducts = $this->productsWithStock();
 
-        $product = $allProducts->firstWhere(
-            'id',
-            (int) $id
-        );
+        $product = $allProducts->firstWhere('id', (int) $id);
 
         abort_if(!$product, 404);
 
-        $quantity = max(
-            1,
-            min(8, (int) $request->query('quantity', 1))
-        );
+        $quantity = $this->orderQuantity($request, $product);
 
         $search = trim($request->query('search', ''));
         $category = $request->query('category', 'all');
@@ -212,21 +233,15 @@ class ProductController extends Controller
 
     public function processing(Request $request, $id)
     {
-        $product = collect($this->products())->firstWhere(
-            'id',
-            (int) $id
-        );
+        $allProducts = $this->productsWithStock();
+
+        $product = $allProducts->firstWhere('id', (int) $id);
 
         abort_if(!$product, 404);
 
-        $quantity = max(
-            1,
-            min(8, (int) $request->query('quantity', 1))
-        );
+        $quantity = $this->orderQuantity($request, $product);
 
-        $method = strtolower(
-            $request->query('method', 'qris')
-        );
+        $method = strtolower($request->query('method', 'qris'));
 
         abort_unless(
             in_array($method, ['qris', 'va'], true),
@@ -234,7 +249,6 @@ class ProductController extends Controller
         );
 
         $total = $product['price'] * $quantity;
-
         $orderNumber = 'A-024';
 
         return view('payment.processing', compact(
@@ -248,20 +262,15 @@ class ProductController extends Controller
 
     public function status(Request $request, $id)
     {
-        $product = collect($this->products())->firstWhere(
-            'id',
-            (int) $id
-        );
+        $allProducts = $this->productsWithStock();
+
+        $product = $allProducts->firstWhere('id', (int) $id);
 
         abort_if(!$product, 404);
 
-        $quantity = max(
-            1,
-            min(8, (int) $request->query('quantity', 1))
-        );
+        $quantity = $this->orderQuantity($request, $product);
 
         $total = $product['price'] * $quantity;
-
         $orderNumber = 'A-024';
 
         return view('products.status', compact(
@@ -274,20 +283,15 @@ class ProductController extends Controller
 
     public function finished(Request $request, $id)
     {
-        $product = collect($this->products())->firstWhere(
-            'id',
-            (int) $id
-        );
+        $allProducts = $this->productsWithStock();
+
+        $product = $allProducts->firstWhere('id', (int) $id);
 
         abort_if(!$product, 404);
 
-        $quantity = max(
-            1,
-            min(8, (int) $request->query('quantity', 1))
-        );
+        $quantity = $this->orderQuantity($request, $product);
 
         $total = $product['price'] * $quantity;
-
         $orderNumber = 'A-024';
 
         return view('products.finished', compact(

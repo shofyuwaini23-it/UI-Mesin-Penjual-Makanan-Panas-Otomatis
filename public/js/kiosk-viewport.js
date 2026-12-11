@@ -1,12 +1,12 @@
 
 /* =========================================
-   TAREMPA - KIOSK VIEWPORT 10 INCH
+   TAREMPA - KIOSK VIEWPORT 10.1 INCH
 ========================================= */
 
 (() => {
 
-    const WIDTH = 746;
-    const HEIGHT = 1280;
+    const WIDTH = 720;
+    const HEIGHT = 1520;
 
     function setupKiosk() {
 
@@ -24,8 +24,7 @@
         const screen = document.createElement("div");
         screen.className = "kiosk-screen";
 
-        // Pindahkan seluruh isi body ke dalam kanvas.
-        // Script tetap berada di body agar tetap berjalan.
+        // Pindahkan seluruh isi body ke dalam kanvas
         const nodes = Array.from(document.body.childNodes);
 
         nodes.forEach((node) => {
@@ -51,7 +50,7 @@
             const scaleX = window.innerWidth / WIDTH;
             const scaleY = window.innerHeight / HEIGHT;
 
-            // Pertahankan seluruh ukuran kanvas
+            // Pertahankan rasio kanvas
             const scale = Math.min(scaleX, scaleY);
 
             screen.style.transform =

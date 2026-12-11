@@ -1225,3 +1225,24 @@ footer.footer {
     color: #17865B;
     font-weight: 900;
 }
+
+/* =========================================
+   POSISI TOMBOL DETAIL PRODUK
+   Semua tombol sejajar di bagian bawah kartu
+========================================= */
+
+.kiosk-screen .card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.kiosk-screen .card-info {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+}
+
+.kiosk-screen .card-info .detail-link {
+    margin-top: auto;
+}

@@ -1,11 +1,11 @@
 
 /* =========================================
-   TAREMPA - SIMULASI KIOSK 10 INCH
+   TAREMPA - SIMULASI KIOSK 10.1 INCH
 ========================================= */
 
 :root {
-    --kiosk-width: 746px;
-    --kiosk-height: 1280px;
+    --kiosk-width: 720px;
+    --kiosk-height: 1520px;
 }
 
 * {
@@ -43,7 +43,7 @@ body {
 }
 
 /* =========================================
-   KANVAS KIOSK 746 x 1280
+   KANVAS KIOSK 720 x 1520
 ========================================= */
 
 .kiosk-screen {
@@ -87,7 +87,7 @@ body {
 
     min-height: 0;
     width: 100%;
-    max-width: 746px;
+    max-width: 720px;
 
     overflow-x: hidden;
     overflow-y: auto;
@@ -136,7 +136,7 @@ body {
 .kiosk-screen .container,
 .kiosk-screen .kiosk,
 .kiosk-screen .checkout {
-    max-width: 746px;
+    max-width: 720px;
     margin-left: auto;
     margin-right: auto;
 }

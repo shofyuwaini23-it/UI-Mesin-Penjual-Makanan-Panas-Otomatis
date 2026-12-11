@@ -140,17 +140,15 @@
 
             <article class="card">
 
+                @if(!empty($item['image']))
                 <img
                     src="{{ $item['image'] }}"
                     alt="{{ $item['name'] }}"
                 >
+                @endif
 
                 <div class="card-info">
-
-                    <span class="category">
-                        {{ ucfirst($item['category']) }}
-                    </span>
-
+                    
                     <h2>
                         {{ $item['name'] }}
                     </h2>

@@ -362,7 +362,11 @@
             </div>
 
             <div class="stock">
-                Stok Tersedia: 8
+                @if($product['stock'] > 0)
+                    Stok Tersedia: {{ $product['stock'] }}
+                @else
+                    Stok Habis
+                @endif
             </div>
 
             {{-- KANDUNGAN NUTRISI --}}

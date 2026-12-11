@@ -387,7 +387,33 @@
         function startOrdering() {
             window.location.href = @json(route('products.index'));
         }
-    </script>
+
+// Pindah ke katalog produk (products.index)
+function startOrdering() {
+    window.location.href = @json(route('products.index'));
+}
+
+// Deteksi gerakan dari sensor PIR
+async function checkPIR() {
+    try {
+        const response = await fetch('/pir-status', {
+            cache: 'no-store'
+        });
+
+        if (!response.ok) return;
+
+        const data = await response.json();
+
+        if (data.gerakan === true) {
+            window.location.href = @json(route('products.index'));
+        }
+    } catch (error) {
+        console.error('Gagal membaca status PIR:', error);
+    }
+}
+
+setInterval(checkPIR, 1000);
+</script>
 
 </body>
 </html>

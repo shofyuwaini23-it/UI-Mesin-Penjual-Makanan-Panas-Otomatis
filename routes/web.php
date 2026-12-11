@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\ProductController;
+use Illuminate\Http\Request;
 
 Route::get('/', function () {
     return redirect()->route('standby');
@@ -30,3 +31,20 @@ Route::get('/orders/finished/{id}', [ProductController::class, 'finished'])
 Route::get('/standby', function () {
     return view('standby');
 })->name('standby');
+
+Route::post('/pir-detect', function (Request $request) {
+    $gerakan = $request->input('gerakan');
+
+    Cache::put('pir_gerakan', (bool) $gerakan, now()->addSeconds(10));
+
+    return response()->json([
+        'status' => 'success',
+        'gerakan' => (bool) $gerakan
+    ]);
+});
+
+Route::get('/pir-status', function () {
+    return response()->json([
+        'gerakan' => Cache::get('pir_gerakan', false)
+    ]);
+});
