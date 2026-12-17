@@ -46,13 +46,13 @@ Route::get('/standby', function () {
 })->name('standby');
 
 Route::post('/pir-detect', function (Request $request) {
-    $gerakan = $request->input('gerakan');
+    $gerakan = $request->boolean('gerakan');
 
-    Cache::put('pir_gerakan', (bool) $gerakan, now()->addSeconds(10));
+    Cache::forever('pir_gerakan', $gerakan);
 
     return response()->json([
         'status' => 'success',
-        'gerakan' => (bool) $gerakan
+        'gerakan' => $gerakan
     ]);
 });
 

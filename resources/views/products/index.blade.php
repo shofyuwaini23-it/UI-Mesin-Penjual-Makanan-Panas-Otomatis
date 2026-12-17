@@ -56,5 +56,55 @@ setInterval(updateClock, 60000);
 
     <script src="{{ asset('js/kiosk-viewport.js') }}"></script>
 
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    // Waktu tanpa gerakan sebelum kembali standby
+    const NO_MOTION_DELAY = 5000;
+
+    let noMotionStart = null;
+
+    async function checkPIRStatus() {
+        try {
+            const response = await fetch('/pir-status', {
+                cache: 'no-store'
+            });
+
+            if (!response.ok) {
+                return;
+            }
+
+            const data = await response.json();
+
+            if (data.gerakan === true) {
+                // Ada gerakan, reset hitungan
+                noMotionStart = null;
+                return;
+            }
+
+            // Tidak ada gerakan
+            if (noMotionStart === null) {
+                noMotionStart = Date.now();
+                return;
+            }
+
+            // Sudah tidak ada gerakan selama 5 detik
+            if (Date.now() - noMotionStart >= NO_MOTION_DELAY) {
+                console.log('Tidak ada gerakan. Kembali ke standby.');
+
+                window.location.href = "{{ route('standby') }}";
+            }
+
+        } catch (error) {
+            console.error('Gagal membaca status PIR:', error);
+        }
+    }
+
+    // Periksa status PIR setiap 500 ms
+    setInterval(checkPIRStatus, 500);
+
+});
+</script>
+
 </body>
 </html>
