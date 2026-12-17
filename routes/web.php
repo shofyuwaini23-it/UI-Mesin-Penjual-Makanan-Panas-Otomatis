@@ -1,11 +1,9 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\LoginController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\RecommendationController;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
+use App\Http\Controllers\PirController;
 
 Route::get('/', function () {
     return redirect()->route('standby');
@@ -45,19 +43,6 @@ Route::get('/standby', function () {
     return view('standby');
 })->name('standby');
 
-Route::post('/pir-detect', function (Request $request) {
-    $gerakan = $request->boolean('gerakan');
+Route::post('/pir-detect', [PirController::class, 'detect']);
 
-    Cache::forever('pir_gerakan', $gerakan);
-
-    return response()->json([
-        'status' => 'success',
-        'gerakan' => $gerakan
-    ]);
-});
-
-Route::get('/pir-status', function () {
-    return response()->json([
-        'gerakan' => Cache::get('pir_gerakan', false)
-    ]);
-});
+Route::get('/pir-status', [PirController::class, 'status']);
