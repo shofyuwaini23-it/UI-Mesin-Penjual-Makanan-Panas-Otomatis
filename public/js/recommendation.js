@@ -42,11 +42,15 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const recommendationLoadingPage = document.getElementById('recommendationLoadingPage');
 
+    const csrfToken = document.getElementById(
+        'recommendationCsrfToken'
+    )?.value;
+
     // =====================================
     // STATE
     // =====================================
 
-    const INACTIVITY_TIME = 1500;
+    const INACTIVITY_TIME = 5000;
 
     let inactivityTimer = null;
     let popupAlreadyShown = false;
@@ -83,132 +87,330 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // =====================================
-// TAMPILKAN HALAMAN LOADING
-// =====================================
+    // TAMPILKAN HALAMAN LOADING
+    // =====================================
 
-function showRecommendationLoading() {
+    function showRecommendationLoading() {
 
-    closeRecommendationPopup();
+        closeRecommendationPopup();
 
-    if (recommendationLoadingPage) {
-        recommendationLoadingPage.style.display = 'flex';
-        document.body.classList.add('modal-open');
+        if (recommendationLoadingPage) {
+            recommendationLoadingPage.style.display = 'flex';
+            document.body.classList.add('modal-open');
+        }
+
+        const calorie = sessionStorage.getItem(
+            'hotmeal_target_calorie'
+        );
+
+        const nutrition = sessionStorage.getItem(
+            'hotmeal_priority_nutrition'
+        );
+
+        // Periksa token CSRF.
+        if (!csrfToken) {
+            console.error('Token CSRF tidak ditemukan.');
+            finishRecommendation(false);
+            return;
+        }
+
+        // Kirim preferensi ke Laravel.
+        fetch('/recommendations/simulate', {
+            method: 'POST',
+
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrfToken
+            },
+
+            body: JSON.stringify({
+                calorie: calorie,
+                nutrition: nutrition
+            })
+        })
+
+        .then(response => {
+
+            if (!response.ok) {
+                throw new Error('Gagal mengambil rekomendasi dari Laravel.');
+            }
+
+            return response.json();
+        })
+
+        .then(result => {
+
+            if (!result.success) {
+                throw new Error(
+                    result.message || 'Rekomendasi gagal diproses.'
+                );
+            }
+
+            // Simpan produk hasil simulasi.
+            sessionStorage.setItem(
+                'hotmeal_recommendation_products',
+                JSON.stringify(result.data || [])
+            );
+
+            // Tampilkan hasil setelah loading 3 detik.
+            setTimeout(function () {
+
+                finishRecommendation(
+                    Array.isArray(result.data) &&
+                    result.data.length > 0
+                );
+
+            }, 3000);
+
+        })
+
+        .catch(error => {
+
+            console.error('Recommendation error:', error);
+
+            sessionStorage.removeItem(
+                'hotmeal_recommendation_products'
+            );
+
+            setTimeout(function () {
+                finishRecommendation(false);
+            }, 3000);
+
+        });
     }
 
-    // Tampilkan hasil simulasi setelah 3 detik
-    setTimeout(function () {
+    // =====================================
+    // SELESAIKAN LOADING
+    // =====================================
+
+    function finishRecommendation(hasRecommendation) {
 
         if (recommendationLoadingPage) {
             recommendationLoadingPage.style.display = 'none';
         }
 
-        showRecommendationResult(true);
+        document.body.classList.remove('modal-open');
 
-    }, 3000);
-
-}
-// =====================================
-// TAMPILKAN HASIL REKOMENDASI
-// =====================================
-
-function showRecommendationResult(hasRecommendation) {
-
-    const successPage = document.getElementById('recommendationSuccessPage');
-    const emptyPage = document.getElementById('recommendationEmptyPage');
-
-    // Sembunyikan kedua halaman hasil terlebih dahulu
-    successPage.style.display = 'none';
-    emptyPage.style.display = 'none';
-
-    if (hasRecommendation) {
-
-        successPage.style.display = 'block';
-
-        // Tampilkan ringkasan preferensi
-        document.getElementById('resultCalorie').textContent =
-            sessionStorage.getItem('hotmeal_target_calorie') || '-';
-
-        document.getElementById('resultNutrition').textContent =
-            sessionStorage.getItem('hotmeal_priority_nutrition') || '-';
-
-        const allergy = sessionStorage.getItem('hotmeal_has_allergy');
-
-        document.getElementById('resultAllergy').textContent =
-            allergy === 'Ya'
-                ? JSON.parse(sessionStorage.getItem('hotmeal_allergy_ingredients') || '[]').join(', ')
-                : 'Tidak ada';
-
-    } else {
-
-        emptyPage.style.display = 'flex';
-
+        showRecommendationResult(hasRecommendation);
     }
 
-}
-// =====================================
-// ULANGI PREFERENSI
-// =====================================
+    // =====================================
+    // TAMPILKAN KARTU REKOMENDASI
+    // =====================================
 
-function repeatRecommendation() {
+    function renderRecommendationProducts(products) {
 
-    document.getElementById('recommendationSuccessPage').style.display = 'none';
-    document.getElementById('recommendationEmptyPage').style.display = 'none';
+        const resultList = document.querySelector(
+            '.recommendation-result-list'
+        );
 
-    selectedCalorie = '';
-    selectedNutrition = '';
-    selectedAllergy = '';
-    selectedIngredients = [];
+        if (!resultList) return;
 
-    // Hapus data preferensi sebelumnya
-    sessionStorage.removeItem('hotmeal_target_calorie');
-    sessionStorage.removeItem('hotmeal_priority_nutrition');
-    sessionStorage.removeItem('hotmeal_has_allergy');
-    sessionStorage.removeItem('hotmeal_allergy_ingredients');
+        resultList.replaceChildren();
 
-    // Reset pilihan visual
-    popup.querySelectorAll('.calorie-option, .nutrition-option, .allergy-option, .ingredient-option')
-        .forEach(function (option) {
+        products.forEach(function (item) {
+
+            const card = document.createElement('div');
+            card.className = 'recommendation-food-card';
+
+            const imageContainer = document.createElement('div');
+            imageContainer.className = 'recommendation-food-image';
+
+            if (item.image) {
+
+                const image = document.createElement('img');
+
+                image.src = item.image;
+                image.alt = item.name || 'Menu HotMeal';
+
+                imageContainer.appendChild(image);
+            }
+
+            const info = document.createElement('div');
+            info.className = 'recommendation-food-info';
+
+            const name = document.createElement('h3');
+            name.textContent = item.name || 'Menu HotMeal';
+
+            const description = document.createElement('p');
+            description.className = 'recommendation-food-description';
+            description.textContent =
+                item.description || 'Menu makanan HotMeal.';
+
+            const bottom = document.createElement('div');
+            bottom.className = 'recommendation-food-bottom';
+
+            const price = document.createElement('strong');
+
+            price.textContent = 'Rp' + Number(
+                item.price || 0
+            ).toLocaleString('id-ID');
+
+            const selectButton = document.createElement('button');
+
+            selectButton.type = 'button';
+            selectButton.className = 'recommendation-select-button';
+            selectButton.dataset.productId = item.id;
+            selectButton.textContent = 'Pilih Makanan';
+
+            bottom.appendChild(price);
+            bottom.appendChild(selectButton);
+
+            info.appendChild(name);
+            info.appendChild(description);
+            info.appendChild(bottom);
+
+            card.appendChild(imageContainer);
+            card.appendChild(info);
+
+            resultList.appendChild(card);
+        });
+    }
+
+    // =====================================
+    // TAMPILKAN HASIL REKOMENDASI
+    // =====================================
+
+    function showRecommendationResult(hasRecommendation) {
+
+        const successPage = document.getElementById(
+            'recommendationSuccessPage'
+        );
+
+        const emptyPage = document.getElementById(
+            'recommendationEmptyPage'
+        );
+
+        if (!successPage || !emptyPage) return;
+
+        successPage.style.display = 'none';
+        emptyPage.style.display = 'none';
+
+        if (hasRecommendation) {
+
+            const products = JSON.parse(
+                sessionStorage.getItem(
+                    'hotmeal_recommendation_products'
+                ) || '[]'
+            );
+
+            if (!products.length) {
+                emptyPage.style.display = 'flex';
+                return;
+            }
+
+            // Tampilkan maksimal 3 produk.
+            renderRecommendationProducts(
+                products.slice(0, 3)
+            );
+
+            successPage.style.display = 'block';
+
+            // Ubah label agar sesuai dengan mode simulasi.
+            const resultLabel = successPage.querySelector(
+                '.recommendation-result-label'
+            );
+
+            if (resultLabel) {
+                resultLabel.textContent = '✨ REKOMENDASI SIMULASI';
+            }
+
+            // Tampilkan ringkasan preferensi.
+            document.getElementById('resultCalorie').textContent =
+                sessionStorage.getItem('hotmeal_target_calorie') || '-';
+
+            document.getElementById('resultNutrition').textContent =
+                sessionStorage.getItem('hotmeal_priority_nutrition') || '-';
+
+            const allergy = sessionStorage.getItem(
+                'hotmeal_has_allergy'
+            );
+
+            const ingredients = JSON.parse(
+                sessionStorage.getItem(
+                    'hotmeal_allergy_ingredients'
+                ) || '[]'
+            );
+
+            document.getElementById('resultAllergy').textContent =
+                allergy === 'Ya'
+                    ? ingredients.join(', ')
+                    : 'Tidak ada';
+
+        } else {
+
+            emptyPage.style.display = 'flex';
+        }
+    }
+
+    // =====================================
+    // ULANGI PREFERENSI
+    // =====================================
+
+    function repeatRecommendation() {
+
+        document.getElementById(
+            'recommendationSuccessPage'
+        ).style.display = 'none';
+
+        document.getElementById(
+            'recommendationEmptyPage'
+        ).style.display = 'none';
+
+        selectedCalorie = '';
+        selectedNutrition = '';
+        selectedAllergy = '';
+        selectedIngredients = [];
+
+        sessionStorage.removeItem('hotmeal_target_calorie');
+        sessionStorage.removeItem('hotmeal_priority_nutrition');
+        sessionStorage.removeItem('hotmeal_has_allergy');
+        sessionStorage.removeItem('hotmeal_allergy_ingredients');
+        sessionStorage.removeItem('hotmeal_recommendation_products');
+
+        popup.querySelectorAll(
+            '.calorie-option, .nutrition-option, .allergy-option, .ingredient-option'
+        ).forEach(function (option) {
             option.classList.remove('selected');
         });
 
-    calorieNext.disabled = true;
-    nutritionNext.disabled = true;
-    allergyNext.disabled = true;
+        calorieNext.disabled = true;
+        nutritionNext.disabled = true;
+        allergyNext.disabled = true;
 
-    firstStep.style.display = 'block';
-    calorieStep.style.display = 'none';
-    nutritionStep.style.display = 'none';
-    allergyStep.style.display = 'none';
-    allergyIngredientsStep.style.display = 'none';
+        firstStep.style.display = 'block';
+        calorieStep.style.display = 'none';
+        nutritionStep.style.display = 'none';
+        allergyStep.style.display = 'none';
+        allergyIngredientsStep.style.display = 'none';
 
-    popupAlreadyShown = true;
+        popupAlreadyShown = true;
 
-    popup.classList.add('show');
-    popup.setAttribute('aria-hidden', 'false');
+        popup.classList.add('show');
+        popup.setAttribute('aria-hidden', 'false');
 
-    document.body.classList.add('modal-open');
+        document.body.classList.add('modal-open');
+    }
 
-}
+    document.getElementById('recommendationRepeatButton')
+        ?.addEventListener('click', repeatRecommendation);
 
-document.getElementById('recommendationRepeatButton')
-    .addEventListener('click', repeatRecommendation);
-
-document.getElementById('emptyRepeatButton')
-    .addEventListener('click', repeatRecommendation);
-
-// =====================================
-// KEMBALI KE KATALOG
-// =====================================
-
-document.getElementById('emptyCatalogButton')
-    .addEventListener('click', function () {
-
-        window.location.href = '/products';
-
-    });
+    document.getElementById('emptyRepeatButton')
+        ?.addEventListener('click', repeatRecommendation);
 
     // =====================================
-    // TIMER 30 DETIK TANPA AKTIVITAS
+    // KEMBALI KE KATALOG
+    // =====================================
+
+    document.getElementById('emptyCatalogButton')
+        ?.addEventListener('click', function () {
+
+            window.location.href = '/products';
+        });
+
+    // =====================================
+    // TIMER TANPA AKTIVITAS
     // =====================================
 
     function resetInactivityTimer() {
@@ -238,7 +440,6 @@ document.getElementById('emptyCatalogButton')
             resetInactivityTimer,
             { passive: true }
         );
-
     });
 
     // =====================================
@@ -249,7 +450,6 @@ document.getElementById('emptyCatalogButton')
 
         firstStep.style.display = 'none';
         calorieStep.style.display = 'block';
-
     });
 
     noButton.addEventListener('click', function () {
@@ -277,18 +477,14 @@ document.getElementById('emptyCatalogButton')
             selectedCalorie = option.dataset.calorie;
 
             calorieNext.disabled = false;
-
             calorieError.classList.remove('show');
-
         });
-
     });
 
     calorieBack.addEventListener('click', function () {
 
         calorieStep.style.display = 'none';
         firstStep.style.display = 'block';
-
     });
 
     calorieNext.addEventListener('click', function () {
@@ -305,7 +501,6 @@ document.getElementById('emptyCatalogButton')
 
         calorieStep.style.display = 'none';
         nutritionStep.style.display = 'block';
-
     });
 
     // =====================================
@@ -325,188 +520,174 @@ document.getElementById('emptyCatalogButton')
             selectedNutrition = option.dataset.nutrition;
 
             nutritionNext.disabled = false;
-
             nutritionError.classList.remove('show');
-
         });
-
     });
 
     nutritionBack.addEventListener('click', function () {
 
         nutritionStep.style.display = 'none';
         calorieStep.style.display = 'block';
-
     });
 
-nutritionNext.addEventListener('click', function () {
+    nutritionNext.addEventListener('click', function () {
 
-    if (!selectedNutrition) {
-        nutritionError.classList.add('show');
-        return;
-    }
+        if (!selectedNutrition) {
+            nutritionError.classList.add('show');
+            return;
+        }
 
-    sessionStorage.setItem(
-        'hotmeal_priority_nutrition',
-        selectedNutrition
-    );
+        sessionStorage.setItem(
+            'hotmeal_priority_nutrition',
+            selectedNutrition
+        );
 
-    nutritionStep.style.display = 'none';
-    allergyStep.style.display = 'block';
-
+        nutritionStep.style.display = 'none';
+        allergyStep.style.display = 'block';
     });
 
     // =====================================
-// HALAMAN KEEMPAT - KONFIRMASI ALERGI
-// =====================================
+    // HALAMAN KEEMPAT - KONFIRMASI ALERGI
+    // =====================================
 
-allergyOptions.forEach(function (option) {
+    allergyOptions.forEach(function (option) {
 
-    option.addEventListener('click', function () {
+        option.addEventListener('click', function () {
 
-        allergyOptions.forEach(function (item) {
-            item.classList.remove('selected');
-        });
-
-        option.classList.add('selected');
-
-        selectedAllergy = option.dataset.allergy;
-
-        allergyNext.disabled = false;
-        allergyError.classList.remove('show');
-
-    });
-
-});
-
-// Kembali ke halaman prioritas nutrisi
-allergyBack.addEventListener('click', function () {
-
-    allergyStep.style.display = 'none';
-    nutritionStep.style.display = 'block';
-
-});
-
-// Lanjut berdasarkan jawaban alergi
-
-
-allergyNext.addEventListener('click', function () {
-
-    if (!selectedAllergy) {
-        allergyError.classList.add('show');
-        return;
-    }
-
-    sessionStorage.setItem(
-        'hotmeal_has_allergy',
-        selectedAllergy
-    );
-
-    allergyStep.style.display = 'none';
-
-    if (selectedAllergy === 'Ya') {
-
-        allergyIngredientsStep.style.display = 'block';
-
-    } else {
-
-        selectedIngredients = [];
-
-        sessionStorage.setItem(
-            'hotmeal_allergy_ingredients',
-            JSON.stringify([])
-        );
-
-        showRecommendationLoading();
-
-    }
-
-});
-
-// =====================================
-// HALAMAN KELIMA - PILIH BAHAN ALERGI
-// =====================================
-
-// Pilih beberapa bahan makanan
-ingredientOptions.forEach(function (option) {
-
-    option.addEventListener('click', function () {
-
-        const ingredient = option.dataset.ingredient;
-
-        if (selectedIngredients.includes(ingredient)) {
-
-            selectedIngredients = selectedIngredients.filter(function (item) {
-                return item !== ingredient;
+            allergyOptions.forEach(function (item) {
+                item.classList.remove('selected');
             });
 
-            option.classList.remove('selected');
+            option.classList.add('selected');
+
+            selectedAllergy = option.dataset.allergy;
+
+            allergyNext.disabled = false;
+            allergyError.classList.remove('show');
+        });
+    });
+
+    allergyBack.addEventListener('click', function () {
+
+        allergyStep.style.display = 'none';
+        nutritionStep.style.display = 'block';
+    });
+
+    allergyNext.addEventListener('click', function () {
+
+        if (!selectedAllergy) {
+            allergyError.classList.add('show');
+            return;
+        }
+
+        sessionStorage.setItem(
+            'hotmeal_has_allergy',
+            selectedAllergy
+        );
+
+        allergyStep.style.display = 'none';
+
+        if (selectedAllergy === 'Ya') {
+
+            allergyIngredientsStep.style.display = 'block';
 
         } else {
 
-            selectedIngredients.push(ingredient);
-            option.classList.add('selected');
+            selectedIngredients = [];
 
+            sessionStorage.setItem(
+                'hotmeal_allergy_ingredients',
+                JSON.stringify([])
+            );
+
+            showRecommendationLoading();
         }
-
-        ingredientSelectedInfo.textContent =
-            selectedIngredients.length > 0
-                ? selectedIngredients.length + ' bahan dipilih: ' + selectedIngredients.join(', ')
-                : 'Belum ada bahan yang dipilih.';
-
-        ingredientError.classList.remove('show');
-
     });
 
-});
+    // =====================================
+    // HALAMAN KELIMA - PILIH BAHAN ALERGI
+    // =====================================
 
-// Kembali ke pertanyaan alergi
-ingredientBack.addEventListener('click', function () {
+    ingredientOptions.forEach(function (option) {
 
-    allergyIngredientsStep.style.display = 'none';
-    allergyStep.style.display = 'block';
+        option.addEventListener('click', function () {
 
-});
+            const ingredient = option.dataset.ingredient;
 
-// Simpan pilihan bahan alergi
+            if (selectedIngredients.includes(ingredient)) {
 
-ingredientSave.addEventListener('click', function () {
+                selectedIngredients = selectedIngredients.filter(
+                    function (item) {
+                        return item !== ingredient;
+                    }
+                );
 
-    if (selectedIngredients.length === 0) {
-        ingredientError.classList.add('show');
-        return;
-    }
+                option.classList.remove('selected');
 
-    sessionStorage.setItem(
-        'hotmeal_allergy_ingredients',
-        JSON.stringify(selectedIngredients)
-    );
+            } else {
 
-    showRecommendationLoading();
-
-});
-
-// =====================================
-// PILIH MAKANAN DARI HASIL REKOMENDASI
-// =====================================
-
-document.querySelectorAll('.recommendation-select-button')
-    .forEach(function (button) {
-
-        button.addEventListener('click', function () {
-
-            const productId = this.dataset.productId;
-
-            if (!productId) {
-                return;
+                selectedIngredients.push(ingredient);
+                option.classList.add('selected');
             }
 
-            window.location.href = `/products/${productId}`;
+            ingredientSelectedInfo.textContent =
+                selectedIngredients.length > 0
+                    ? selectedIngredients.length +
+                      ' bahan dipilih: ' +
+                      selectedIngredients.join(', ')
+                    : 'Belum ada bahan yang dipilih.';
 
+            ingredientError.classList.remove('show');
         });
-
     });
-    
+
+    ingredientBack.addEventListener('click', function () {
+
+        allergyIngredientsStep.style.display = 'none';
+        allergyStep.style.display = 'block';
+    });
+
+    ingredientSave.addEventListener('click', function () {
+
+        if (selectedIngredients.length === 0) {
+            ingredientError.classList.add('show');
+            return;
+        }
+
+        sessionStorage.setItem(
+            'hotmeal_allergy_ingredients',
+            JSON.stringify(selectedIngredients)
+        );
+
+        showRecommendationLoading();
+    });
+
+    // =====================================
+    // PILIH MAKANAN DARI HASIL REKOMENDASI
+    // =====================================
+
+    const resultList = document.querySelector(
+        '.recommendation-result-list'
+    );
+
+    if (resultList) {
+
+        resultList.addEventListener('click', function (event) {
+
+            const button = event.target.closest(
+                '.recommendation-select-button'
+            );
+
+            if (!button) return;
+
+            const productId = button.dataset.productId;
+
+            if (!productId) return;
+
+            window.location.href = `/products/${productId}`;
+        });
+    }
+
     // =====================================
     // MULAI TIMER
     // =====================================

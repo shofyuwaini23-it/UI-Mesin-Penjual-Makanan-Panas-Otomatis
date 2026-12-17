@@ -9,6 +9,12 @@
          aria-modal="true"
          aria-labelledby="recommendationTitle">
 
+        <input
+            type="hidden"
+            id="recommendationCsrfToken"
+            value="{{ csrf_token() }}"
+        >
+
         {{-- HALAMAN 1: PERTANYAAN AWAL --}}
         <div class="recommendation-content" id="recommendationFirstStep">
 

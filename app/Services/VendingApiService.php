@@ -9,19 +9,27 @@ use RuntimeException;
 class VendingApiService
 {
     private function client()
-    {
-        $baseUrl = config('services.vending.base_url');
+{
+    $baseUrl = config('services.vending.base_url');
+    $token = config('services.vending.token');
 
-        if (empty($baseUrl)) {
-            throw new RuntimeException(
-                'API backend belum dikonfigurasi. Isi API_BASE_URL di file .env.'
-            );
-        }
-
-        return Http::acceptJson()
-            ->baseUrl(rtrim($baseUrl, '/'))
-            ->timeout(config('services.vending.timeout', 15));
+    if (empty($baseUrl)) {
+        throw new RuntimeException(
+            'API backend belum dikonfigurasi. Isi API_BASE_URL di file .env.'
+        );
     }
+
+    if (empty($token)) {
+        throw new RuntimeException(
+            'API token belum dikonfigurasi. Isi API_TOKEN di file .env.'
+        );
+    }
+
+    return Http::acceptJson()
+        ->withToken($token)
+        ->baseUrl(rtrim($baseUrl, '/'))
+        ->timeout(config('services.vending.timeout', 15));
+}
 
     /**
      * Mengambil seluruh produk dari API.
@@ -101,4 +109,55 @@ class VendingApiService
             }
         );
     }
+    /**
+ * Membuat order baru melalui API backend.
+ */
+public function createOrder(array $items): array
+{
+    $response = $this->client()
+        ->post('/api/v1/orders', [
+            'machine_id' => 3,
+            'items' => $items,
+        ])
+        ->throw();
+
+    $result = $response->json();
+
+    if (!($result['success'] ?? false)) {
+        throw new RuntimeException(
+            $result['message'] ?? 'Gagal membuat order.'
+        );
+    }
+
+    // Hapus cache inventory agar stok terbaru dapat diambil.
+    Cache::forget('vending_inventory_machine_3');
+
+    return $result['data'] ?? [];
+}
+
+/**
+ * Mencari slot produk dengan stok yang mencukupi.
+ */
+public function findAvailableSlot(
+    int $productId,
+    int $quantity
+): array {
+    $inventory = $this->getInventory();
+
+    $slot = collect($inventory)->first(function ($item) use (
+        $productId,
+        $quantity
+    ) {
+        return (int) data_get($item, 'product.id') === $productId
+            && (int) ($item['available_qty'] ?? 0) >= $quantity;
+    });
+
+    if (!$slot) {
+        throw new RuntimeException(
+            'Tidak ditemukan slot dengan stok yang mencukupi.'
+        );
+    }
+
+    return $slot;
+}
 }

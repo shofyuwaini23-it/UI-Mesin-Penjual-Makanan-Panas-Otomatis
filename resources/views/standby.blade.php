@@ -356,45 +356,47 @@
 
     <!-- Skrip Penyesuaian Skala Kiosk -->
     <script>
-        const WIDTH = 746;
-        const HEIGHT = 1280;
 
-        function resizeKiosk() {
-            const screen = document.querySelector(".kiosk-screen");
-            if (!screen) return;
+const WIDTH = 746;
+const HEIGHT = 1280;
 
-            const scaleX = window.innerWidth / WIDTH;
-            const scaleY = window.innerHeight / HEIGHT;
-            const scale = Math.min(scaleX, scaleY);
+const catalogUrl = @json(route('products.index'));
 
-            screen.style.transform = `translate(-50%, -50%) scale(${scale})`;
-        }
+let isRedirecting = false;
 
-        window.addEventListener("resize", resizeKiosk);
-        window.addEventListener("DOMContentLoaded", resizeKiosk);
+function resizeKiosk() {
+    const screen = document.querySelector(".kiosk-screen");
+    if (!screen) return;
 
-        // Putar video otomatis
-        const video = document.getElementById('foodVideo');
-        document.addEventListener('DOMContentLoaded', function () {
-            if (video) {
-                video.play().catch(function (error) {
-                    console.log('Video gagal diputar:', error);
-                });
-            }
-        });
+    const scaleX = window.innerWidth / WIDTH;
+    const scaleY = window.innerHeight / HEIGHT;
+    const scale = Math.min(scaleX, scaleY);
 
-        // Pindah ke katalog produk (products.index)
-        function startOrdering() {
-            window.location.href = @json(route('products.index'));
-        }
-
-// Pindah ke katalog produk (products.index)
-function startOrdering() {
-    window.location.href = @json(route('products.index'));
+    screen.style.transform =
+        `translate(-50%, -50%) scale(${scale})`;
 }
 
-// Deteksi gerakan dari sensor PIR
+window.addEventListener("resize", resizeKiosk);
+window.addEventListener("DOMContentLoaded", resizeKiosk);
+
+// Putar video otomatis
+const video = document.getElementById('foodVideo');
+
+if (video) {
+    video.play().catch(error => {
+        console.log('Video gagal diputar:', error);
+    });
+}
+
+// Tombol mulai manual
+function startOrdering() {
+    window.location.href = catalogUrl;
+}
+
+// Deteksi gerakan PIR
 async function checkPIR() {
+    if (isRedirecting) return;
+
     try {
         const response = await fetch('/pir-status', {
             cache: 'no-store'
@@ -404,15 +406,24 @@ async function checkPIR() {
 
         const data = await response.json();
 
+        console.log('Status PIR:', data.gerakan);
+
         if (data.gerakan === true) {
-            window.location.href = @json(route('products.index'));
+            isRedirecting = true;
+            console.log('Gerakan terdeteksi! Membuka katalog...');
+            window.location.replace(catalogUrl);
         }
+
     } catch (error) {
         console.error('Gagal membaca status PIR:', error);
     }
 }
 
-setInterval(checkPIR, 1000);
+// Periksa langsung ketika halaman dibuka
+checkPIR();
+
+// Periksa status PIR setiap 500 ms
+setInterval(checkPIR, 500);
 </script>
 
 </body>

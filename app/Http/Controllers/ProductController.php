@@ -64,6 +64,98 @@ class ProductController extends Controller
             ->values();
     }
 
+/**
+ * Memilih maksimal 3 produk untuk rekomendasi simulasi.
+ */
+private function simulateRecommendations(
+    Collection $products,
+    string $calorie,
+    string $nutrition
+): Collection {
+
+    // Kata kunci sementara berdasarkan prioritas nutrisi.
+    $keywords = match (strtolower($nutrition)) {
+        'protein' => [
+            'ayam', 'sapi', 'telur', 'tahu',
+            'ikan', 'daging', 'bakso'
+        ],
+        'karbohidrat' => [
+            'nasi', 'mie', 'bihun',
+            'lontong', 'bubur'
+        ],
+        'lemak' => [
+            'goreng', 'santan', 'balado'
+        ],
+        'seimbang' => [
+            'sayur', 'pecel', 'capcay', 'sop'
+        ],
+        default => [],
+    };
+
+    // Cocokkan kata kunci dengan nama dan deskripsi produk.
+    $matched = $products->filter(function ($product) use ($keywords) {
+        $text = strtolower(
+            $product['name'] . ' ' . $product['description']
+        );
+
+        foreach ($keywords as $keyword) {
+            if (str_contains($text, $keyword)) {
+                return true;
+            }
+        }
+
+        return false;
+    });
+
+    // Jika tidak ada kecocokan, gunakan produk tersedia sebagai alternatif.
+    $selected = $matched->isNotEmpty()
+        ? $matched
+        : $products;
+
+    // Ambil maksimal 3 produk.
+    return $selected
+        ->take(3)
+        ->values();
+}
+
+/**
+ * Menghasilkan rekomendasi makanan dalam mode simulasi.
+ */
+public function recommendationSimulation(Request $request)
+{
+    $validated = $request->validate([
+        'calorie' => ['required', 'in:Rendah,Sedang,Tinggi'],
+        'nutrition' => ['required', 'in:Protein,Karbohidrat,Lemak,Seimbang'],
+    ]);
+
+    try {
+        // Ambil produk dari API.
+        $products = $this->products();
+
+        // Pilih maksimal 3 produk berdasarkan preferensi nutrisi.
+        $recommendations = $this->simulateRecommendations(
+            $products,
+            $validated['calorie'],
+            $validated['nutrition']
+        );
+
+        return response()->json([
+            'success' => true,
+            'mode' => 'simulation',
+            'message' => 'Hasil ini merupakan rekomendasi simulasi.',
+            'data' => $recommendations->values(),
+        ]);
+
+    } catch (Throwable $e) {
+        report($e);
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Rekomendasi belum dapat ditampilkan.',
+        ], 500);
+    }
+}
+
     /**
      * Mengambil produk saja untuk katalog.
      */
@@ -301,4 +393,61 @@ class ProductController extends Controller
             'orderNumber'
         ));
     }
+    
+    /**
+ * Membuat order melalui API backend.
+ */
+public function createOrder(Request $request)
+{
+    $validated = $request->validate([
+        'product_id' => ['required', 'integer', 'min:1'],
+        'quantity' => ['required', 'integer', 'min:1', 'max:8'],
+    ]);
+
+    try {
+        $productId = (int) $validated['product_id'];
+        $quantity = (int) $validated['quantity'];
+
+        // Cari slot dengan stok yang mencukupi.
+        $slot = $this->vendingApi->findAvailableSlot(
+            $productId,
+            $quantity
+        );
+
+        // Kirim order ke API backend.
+        $order = $this->vendingApi->createOrder([
+            [
+                'product_id' => $productId,
+                'slot_id' => (int) $slot['slot']['id'],
+                'quantity' => $quantity,
+            ],
+        ]);
+
+        // Simpan informasi order untuk tahap pembayaran.
+        session([
+            'current_order' => [
+                'id' => $order['id'],
+                'order_code' => $order['order_code'],
+                'status' => $order['status'],
+                'total_amount' => $order['total_amount'],
+                'product_id' => $productId,
+                'quantity' => $quantity,
+            ],
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Order berhasil dibuat.',
+            'data' => session('current_order'),
+        ]);
+
+    } catch (Throwable $e) {
+        report($e);
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Pesanan gagal dibuat. Silakan coba kembali.',
+        ], 500);
+    }
+}
 }

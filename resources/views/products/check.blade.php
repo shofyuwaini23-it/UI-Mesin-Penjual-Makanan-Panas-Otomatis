@@ -681,20 +681,61 @@ body {
     @php
         $checkoutBackUrl = route('products.show', $product['id']);
         $catalogUrl = route('products.index');
+        $orderStoreUrl = route('orders.store');
     @endphp
 
     <script>
         const checkoutBackUrl = @json($checkoutBackUrl);
         const catalogUrl = @json($catalogUrl);
+        const orderStoreUrl = @json($orderStoreUrl);
+        const productId = @json($product['id']);
+        const quantity = @json($quantity);
+        const csrfToken = @json(csrf_token());
 
-        // Berpindah ke tahap pilih metode pembayaran
-        function showPaymentStep() {
-            document.getElementById('orderStep').classList.remove('active');
-            document.getElementById('paymentStep').classList.add('active');
+        async function showPaymentStep() {
+    const button = document.querySelector('.checkout-next');
 
-            document.getElementById('checkoutTitle').textContent =
-                'Pilih metode pembayaran';
+    button.disabled = true;
+    button.textContent = 'MEMPROSES...';
+
+    try {
+        const response = await fetch(orderStoreUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrfToken
+            },
+            body: JSON.stringify({
+                product_id: productId,
+                quantity: quantity
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(
+                result.message || 'Gagal membuat pesanan.'
+            );
         }
+
+        // Simpan informasi order dari backend.
+        window.currentOrder = result.data;
+
+        document.getElementById('orderStep').classList.remove('active');
+        document.getElementById('paymentStep').classList.add('active');
+
+        document.getElementById('checkoutTitle').textContent =
+            'Pilih metode pembayaran';
+
+    } catch (error) {
+        alert(error.message || 'Terjadi kesalahan saat membuat pesanan.');
+    } finally {
+        button.disabled = false;
+        button.textContent = 'LANJUT';
+    }
+}
 
         // Kembali ke konfirmasi pesanan
         function backToOrderStep() {
