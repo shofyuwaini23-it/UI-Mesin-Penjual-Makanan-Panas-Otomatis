@@ -4,8 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Detail Menu - HotMeal</title>
+
     <link rel="stylesheet" href="{{ asset('css/kiosk-10inch.css') }}">
     <link rel="stylesheet" href="{{ asset('css/catalog.css') }}">
+
     <style>
         * {
             box-sizing: border-box;
@@ -21,7 +23,8 @@
             user-select: none;
         }
 
-        /* Lapisan modal */
+        /* LAPISAN MODAL */
+
         .detail-overlay {
             position: fixed;
             inset: 0;
@@ -45,6 +48,8 @@
             box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
         }
 
+        /* JUDUL DAN TOMBOL CLOSE */
+
         .title {
             display: flex;
             align-items: center;
@@ -57,7 +62,6 @@
             font-size: 30px;
         }
 
-        /* Tombol close: kondisi normal krem dan X hitam */
         .close {
             border: 0;
             border-radius: 10px;
@@ -70,7 +74,6 @@
             -webkit-tap-highlight-color: transparent;
         }
 
-        /* Tombol close saat disentuh atau dipilih */
         .close:hover,
         .close:active,
         .close:focus {
@@ -82,12 +85,19 @@
             outline: none;
         }
 
+        /* GAMBAR PRODUK */
+
         .food {
+            display: block;
             width: 100%;
             height: 282px;
-            object-fit: cover;
+            object-fit: contain;
+            object-position: center;
             border-radius: 14px;
+            background: #fffaf4;
         }
+
+        /* INFORMASI PRODUK */
 
         .product-info {
             display: flex;
@@ -108,7 +118,8 @@
             white-space: nowrap;
         }
 
-        /* Card stok tersedia */
+        /* CARD STOK TERSEDIA */
+
         .stock {
             display: inline-block;
             margin-top: 10px;
@@ -128,7 +139,8 @@
             color: #81776e;
         }
 
-        /* Tombol kandungan nutrisi */
+        /* TOMBOL KANDUNGAN NUTRISI */
+
         .nutrition {
             width: 100%;
             padding: 14px;
@@ -144,7 +156,6 @@
             -webkit-tap-highlight-color: transparent;
         }
 
-        /* Tombol nutrisi tetap cream saat disentuh atau dipilih */
         .nutrition:hover,
         .nutrition:active,
         .nutrition:focus {
@@ -172,7 +183,6 @@
             transition: transform 0.3s ease, filter 0.2s ease;
         }
 
-        /* Panah tetap dengan warna normal saat tombol nutrisi disentuh */
         .nutrition:hover .nutrition-arrow,
         .nutrition:active .nutrition-arrow,
         .nutrition:focus .nutrition-arrow {
@@ -191,14 +201,14 @@
             transition: color 0.2s ease;
         }
 
-        /* Teks kecil tetap dengan warna normal saat tombol nutrisi disentuh */
         .nutrition:hover small,
         .nutrition:active small,
         .nutrition:focus small {
             color: #897f75 !important;
         }
 
-        /* Detail kandungan nutrisi */
+        /* DETAIL KANDUNGAN NUTRISI */
+
         .nutrition-detail {
             display: none;
             padding: 12px 0 4px;
@@ -249,51 +259,34 @@
             line-height: 1.5;
         }
 
-        /* Jumlah pesanan dan tombol beli */
+        /* TOMBOL BELI */
+
         .purchase {
             display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
+            width: 100%;
             margin-top: 16px;
         }
 
-        .quantity {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            padding: 6px 8px;
-            background: #fff3e5;
-            border-radius: 12px;
-        }
-
-        .quantity button {
-            width: 33px;
-            height: 33px;
-            border: 0;
-            border-radius: 50%;
-            background: #ffe5c6;
-            font-size: 20px;
-            cursor: pointer;
-        }
-
-        .quantity .plus {
-            background: #f4511e;
-            color: white;
-        }
-
         .buy {
-            flex: 1;
+            display: block;
+            width: 100%;
             padding: 15px 8px;
             border: 0;
             border-radius: 12px;
-            background: #432718;
+            background: #f4511e;
             color: white;
             font-weight: bold;
             font-size: 19px;
             cursor: pointer;
+            transition: background 0.2s ease;
         }
+
+        .buy:hover,
+        .buy:active {
+            background: #d94316;
+        }
+
+        /* RESPONSIVE */
 
         @media (max-width: 360px) {
             .detail-overlay {
@@ -305,7 +298,7 @@
             }
 
             .food {
-                height: 160px;
+                height: 200px;
             }
 
             .product-info h2 {
@@ -315,19 +308,13 @@
             .price {
                 font-size: 17px;
             }
-
-            .purchase {
-                gap: 6px;
-            }
-
-            .quantity {
-                gap: 6px;
-            }
         }
     </style>
 </head>
 
 <body>
+
+    {{-- LATAR BELAKANG KATALOG --}}
     <div class="catalog-background modal-open">
         @include('partials.catalog')
     </div>
@@ -335,8 +322,10 @@
     {{-- MODAL DETAIL PRODUK --}}
     <div class="detail-overlay">
         <main class="detail-modal">
+
             <div class="title">
                 <h2>Detail Menu</h2>
+
                 <button
                     type="button"
                     class="close"
@@ -347,12 +336,14 @@
                 </button>
             </div>
 
+            {{-- GAMBAR PRODUK --}}
             <img
                 class="food"
                 src="{{ $product['image'] }}"
                 alt="{{ $product['name'] }}"
             >
 
+            {{-- INFORMASI PRODUK --}}
             <div class="product-info">
                 <h2>{{ $product['name'] }}</h2>
 
@@ -361,6 +352,7 @@
                 </div>
             </div>
 
+            {{-- STOK TERSEDIA --}}
             <div class="stock">
                 @if($product['stock'] > 0)
                     Stok Tersedia: {{ $product['stock'] }}
@@ -432,117 +424,87 @@
                         Informasi nutrisi belum tersedia untuk menu ini.
                     </div>
                 @endif
+
             </div>
 
-            {{-- JUMLAH PESANAN --}}
+            {{-- TOMBOL BELI --}}
             <div class="purchase">
-
-                <div class="quantity">
-                    <button type="button" onclick="changeQty(-1)">−</button>
-
-                    <b id="qty">1</b>
-
-                    <button
-                        type="button"
-                        class="plus"
-                        onclick="changeQty(1)"
-                    >
-                        +
-                    </button>
-                </div>
-
                 <button
                     type="button"
                     class="buy"
                     onclick="buyProduct()"
                 >
-                    BELI  Rp<span id="totalPrice">{{ number_format($product['price'], 0, ',', '.') }}</span>
+                    BELI Rp{{ number_format($product['price'], 0, ',', '.') }}
                 </button>
             </div>
+
         </main>
     </div>
 
     <script>
-    let quantity = 1;
+        // Setiap transaksi hanya memesan satu porsi.
+        const quantity = 1;
 
-    const price = {{ $product['price'] }};
+        // Tanggal dan waktu.
+        function updateDate() {
+            const dateElement = document.getElementById('date');
+            const timeElement = document.getElementById('time');
 
-    // Tanggal dan waktu
-    function updateDate() {
-        const dateElement = document.getElementById('date');
-        const timeElement = document.getElementById('time');
+            if (!dateElement || !timeElement) return;
 
-        if (!dateElement || !timeElement) return;
+            const now = new Date();
 
-        const now = new Date();
+            dateElement.textContent = now.toLocaleDateString('id-ID', {
+                weekday: 'short',
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+                timeZone: 'Asia/Jakarta'
+            });
 
-        dateElement.textContent = now.toLocaleDateString('id-ID', {
-            weekday: 'short',
-            day: '2-digit',
-            month: 'short',
-            year: 'numeric',
-            timeZone: 'Asia/Jakarta'
-        });
+            timeElement.textContent = now.toLocaleTimeString('id-ID', {
+                hour: '2-digit',
+                minute: '2-digit',
+                timeZone: 'Asia/Jakarta'
+            }) + ' WIB';
+        }
 
-        timeElement.textContent = now.toLocaleTimeString('id-ID', {
-            hour: '2-digit',
-            minute: '2-digit',
-            timeZone: 'Asia/Jakarta'
-        }) + ' WIB';
-    }
+        updateDate();
+        setInterval(updateDate, 60000);
 
-    updateDate();
-    setInterval(updateDate, 60000);
+        // Membuka dan menutup informasi nutrisi.
+        function toggleNutrition() {
+            document.getElementById('nutrition').classList.toggle('open');
+            document.getElementById('nutritionButton').classList.toggle('open');
+        }
 
-    // Membuka dan menutup informasi nutrisi
-    function toggleNutrition() {
-        document.getElementById('nutrition').classList.toggle('open');
-        document.getElementById('nutritionButton').classList.toggle('open');
-    }
+        // Kembali ke katalog dengan pencarian dan kategori sebelumnya.
+        function backToMenu() {
+            const url = new URL(
+                @json(route('products.index')),
+                window.location.origin
+            );
 
-    // Memperbarui jumlah dan total harga
-    function updateOrder() {
-        const total = price * quantity;
+            url.searchParams.set('search', @json($search ?? ''));
+            url.searchParams.set('category', @json($category ?? 'all'));
 
-        document.getElementById('qty').textContent = quantity;
+            window.location.href = url.toString();
+        }
 
-        document.getElementById('totalPrice').textContent =
-            total.toLocaleString('id-ID');
-    }
+        // Menuju halaman konfirmasi dengan jumlah tetap satu.
+        function buyProduct() {
+            const url = new URL(
+                @json(route('checkout.show', $product['id'])),
+                window.location.origin
+            );
 
-    // Menambah atau mengurangi jumlah pesanan
-    function changeQty(value) {
-        quantity = Math.max(1, Math.min(8, quantity + value));
+            url.searchParams.set('quantity', quantity);
 
-        updateOrder();
-    }
-
-    // Kembali ke katalog dengan pencarian dan kategori sebelumnya
-    function backToMenu() {
-        const url = new URL(
-            @json(route('products.index')),
-            window.location.origin
-        );
-
-        url.searchParams.set('search', @json($search ?? ''));
-        url.searchParams.set('category', @json($category ?? 'all'));
-
-        window.location.href = url.toString();
-    }
-
-    // Menuju halaman konfirmasi pesanan
-    function buyProduct() {
-        const url = new URL(
-            @json(route('checkout.show', $product['id'])),
-            window.location.origin
-        );
-
-        url.searchParams.set('quantity', quantity);
-
-        window.location.href = url.toString();
-    }
+            window.location.href = url.toString();
+        }
     </script>
 
     <script src="{{ asset('js/kiosk-viewport.js') }}"></script>
+
 </body>
 </html>
