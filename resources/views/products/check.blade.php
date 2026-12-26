@@ -715,9 +715,11 @@ body {
         const result = await response.json();
 
         if (!response.ok || !result.success) {
-            throw new Error(
-                result.message || 'Gagal membuat pesanan.'
-            );
+            if (result.error_url) {
+                window.location.href = result.error_url;
+                return;
+            }
+            throw new Error(result.message || 'Gagal membuat pesanan.');
         }
 
         // Simpan informasi order dari backend.
@@ -730,7 +732,8 @@ body {
             'Pilih metode pembayaran';
 
     } catch (error) {
-        alert(error.message || 'Terjadi kesalahan saat membuat pesanan.');
+        window.location.href = @json(route('errors.pesanan-gagal'));
+        return;
     } finally {
         button.disabled = false;
         button.textContent = 'LANJUT';

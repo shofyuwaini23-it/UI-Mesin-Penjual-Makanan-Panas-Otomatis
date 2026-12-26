@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\ErrorController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\RecommendationController;
 use App\Http\Controllers\PirController;
@@ -39,10 +40,27 @@ Route::get('/orders/status/{id}', [ProductController::class, 'status'])
 Route::get('/orders/finished/{id}', [ProductController::class, 'finished'])
     ->name('orders.finished');
 
+
+// Route untuk seluruh halaman error HotMeal.
+$errorTypes = [
+    'menu-habis',
+    'pesanan-gagal',
+];
+
+foreach ($errorTypes as $type) {
+    Route::get("/errors/{$type}", [ErrorController::class, 'show'])
+        ->defaults('type', $type)
+        ->name("errors.{$type}");
+}
+
+
+// Halaman Standby.
 Route::get('/standby', function () {
     return view('standby');
 })->name('standby');
 
+
+// Integrasi sensor PIR.
 Route::post('/pir-detect', [PirController::class, 'detect']);
 
 Route::get('/pir-status', [PirController::class, 'status']);

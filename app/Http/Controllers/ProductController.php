@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\VendingApiService;
 use Illuminate\Http\Request;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Collection;
 use Throwable;
 
@@ -236,11 +237,11 @@ public function recommendationSimulation(Request $request)
             min(8, (int) $request->query('quantity', 1))
         );
 
-        abort_if(
-            $product['stock'] <= 0,
-            409,
-            'Produk sedang habis.'
-        );
+        if ($product['stock'] <= 0) {
+            throw new HttpResponseException(
+                redirect()->route('errors.menu-habis')
+            );
+        }
 
         return min($quantity, $product['stock']);
     }
@@ -273,6 +274,10 @@ public function recommendationSimulation(Request $request)
         $product = $allProducts->firstWhere('id', (int) $id);
 
         abort_if(!$product, 404);
+
+        if ($product['stock'] <= 0) {
+            return redirect()->route('errors.menu-habis');
+        }
 
         $search = trim($request->query('search', ''));
         $category = $request->query('category', 'all');
@@ -444,9 +449,19 @@ public function createOrder(Request $request)
     } catch (Throwable $e) {
         report($e);
 
+        $message = strtolower($e->getMessage());
+        $stockFailure = str_contains($message, 'stok')
+            || str_contains($message, 'slot dengan stok');
+
         return response()->json([
             'success' => false,
-            'message' => 'Pesanan gagal dibuat. Silakan coba kembali.',
+            'error_type' => $stockFailure ? 'menu_habis' : 'pesanan_gagal',
+            'error_url' => $stockFailure
+                ? route('errors.menu-habis')
+                : route('errors.pesanan-gagal'),
+            'message' => $stockFailure
+                ? 'Menu sedang habis atau stok tidak mencukupi.'
+                : 'Pesanan gagal diproses. Silakan coba kembali.',
         ], 500);
     }
 }
