@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Konfirmasi Pesanan</title>
+    <title>Konfirmasi Pesanan - HotMeal</title>
     <link rel="stylesheet" href="{{ asset('css/kiosk-10inch.css') }}">
     <link rel="stylesheet" href="{{ asset('css/catalog.css') }}">
     <style>
@@ -85,14 +85,6 @@ body {
 .checkout-close:hover {
     background: #F15A24;
     color: #FFFFFF;
-}
-
-.payment-step {
-    display: none;
-}
-
-.payment-step.active {
-    display: block;
 }
 
 /* =====================================
@@ -225,217 +217,14 @@ body {
     transform: translateY(-1px);
 }
 
-/* =====================================
-   TAHAP 2: METODE PEMBAYARAN
-===================================== */
-
-.payment-heading {
-    margin: 0 0 18px;
-    font-size: 25px;
-    font-weight: 700;
-    color: #211F1C;
-}
-
-.payment-description {
-    margin: 0 0 18px;
-    color: #6B625A;
-    font-size: 15px;
-}
-
-/* TOTAL PEMBAYARAN */
-
-.payment-total-card {
-    margin-bottom: 14px;
-    padding: 16px;
-    border-radius: 12px;
-    background: #F15A24;
-    color: #FFFFFF;
-}
-
-.payment-total-card small {
-    font-size: 18px;
-    font-weight: 700;
-}
-
-.payment-total-card h2 {
-    margin: 5px 0;
-    font-size: 27px;
-    color: #FFFFFF;
-}
-
-.payment-total-card p {
-    margin: 0;
-    font-size: 14px;
-    color: #FFF0E8;
-}
-
-.payment-available {
-    margin: 0 0 12px;
-    color: #6B625A;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.5px;
-}
-
-.payment-options {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+.checkout-button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+    transform: none;
 }
 
 /* =====================================
-   CARD METODE PEMBAYARAN
-===================================== */
-
-.payment-option {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 13px;
-    min-height: 76px;
-    padding: 13px;
-    border: 1px solid #D8C8B8;
-    border-radius: 16px;
-    cursor: pointer;
-    transition: 0.2s ease;
-}
-
-.payment-option input {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
-}
-
-/* QRIS */
-
-.payment-option.qris-option {
-    background: #211F1C;
-    border-color: #211F1C;
-    color: #FFFFFF;
-}
-
-.qris-option .payment-info strong {
-    color: #211F1C;
-}
-
-.qris-option .payment-info small {
-    color: #6B625A;
-}
-
-.qris-option .payment-icon {
-    background: #F15A24;
-    color: #FFFFFF;
-}
-
-.qris-option .payment-arrow {
-    color: #F15A24;
-}
-
-.payment-option.qris-option:hover {
-    border-color: #F15A24;
-}
-
-/* VIRTUAL ACCOUNT */
-
-.payment-option.va-option {
-    background: #FFF9F2;
-    border-color: #D8C8B8;
-    color: #211F1C;
-}
-
-.va-option .payment-info strong {
-    color: #211F1C;
-}
-
-.va-option .payment-info small {
-    color: #6B625A;
-}
-
-.va-option .payment-icon {
-    background: #E8D9C8;
-    color: #F15A24;
-}
-
-.va-option .payment-arrow {
-    color: #F15A24;
-}
-
-.payment-option.va-option:hover {
-    border-color: #F15A24;
-    background: #FFF4E9;
-}
-
-/* IKON PEMBAYARAN */
-
-.payment-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    width: 44px;
-    height: 44px;
-    border-radius: 11px;
-    font-size: 22px;
-}
-
-.payment-icon img {
-    width: 30px;
-    height: 30px;
-    object-fit: contain;
-}
-
-.payment-info {
-    flex: 1;
-    min-width: 0;
-}
-
-.payment-info strong {
-    display: block;
-    margin-bottom: 5px;
-    font-size: 16px;
-    font-weight: 700;
-}
-
-.payment-info small {
-    display: block;
-    font-size: 13px;
-    line-height: 1.4;
-}
-
-/* IKON PANAH KANAN */
-
-.payment-arrow {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-}
-
-.payment-arrow img {
-    width: 22px;
-    height: 22px;
-    object-fit: contain;
-}
-
-/* TOMBOL KEMBALI */
-
-.payment-back {
-    margin-top: 16px;
-    padding: 0;
-    border: none;
-    background: transparent;
-    color: #6B625A;
-    font-size: 12px;
-    text-align: left;
-    cursor: pointer;
-}
-
-.payment-back:hover {
-    color: #F15A24;
-}
-
-/* =====================================
-   MODAL QRIS DAN VIRTUAL ACCOUNT
+   MODAL QRIS
 ===================================== */
 
 .payment-overlay {
@@ -558,10 +347,10 @@ body {
                         UBAH
                     </button>
 
-                    {{-- TOMBOL LANJUT: PILIH METODE PEMBAYARAN --}}
+                    {{-- TOMBOL LANJUT: BUAT PESANAN DAN BUKA QRIS --}}
                     <button type="button"
                             class="checkout-button checkout-next"
-                            onclick="showPaymentStep()">
+                            onclick="createOrderAndOpenQris()">
                         LANJUT
                     </button>
 
@@ -569,98 +358,6 @@ body {
 
             </div>
 
-            {{-- TAHAP 2: PILIH METODE PEMBAYARAN --}}
-            <div id="paymentStep" class="payment-step">
-                <p class="payment-description">
-                    Semua transaksi aman dan diproses secara nontunai.
-                </p>
-
-                <div class="payment-total-card">
-                    <small>TOTAL BAYAR</small>
-
-                    <h2>
-                        Rp. {{ number_format($total, 0, ',', '.') }}
-                    </h2>
-
-                    <p>
-                        {{ $quantity }} × {{ $product['name'] }}
-                    </p>
-                </div>
-
-                <p class="payment-available">
-                    METODE TERSEDIA
-                </p>
-
-                <div class="payment-options">
-
-                    {{-- CARD QRIS --}}
-                    <label class="payment-option qris-option">
-
-                        <input type="radio"
-                               name="payment"
-                               value="qris"
-                               onchange="confirmPayment('qris')">
-
-                        <div class="payment-icon">
-                            <img
-                                src="{{ asset('images/icons/qr-code.svg') }}"
-                                alt="Ikon QRIS"
-                            >
-                        </div>
-
-                        <div class="payment-info">
-                            <strong>QRIS</strong>
-
-                            <small>
-                                Pindai dengan GoPay, OVO, DANA, ShopeePay,
-                                atau aplikasi bank.
-                            </small>
-                        </div>
-
-                        <span class="payment-arrow">
-                            <img
-                                src="{{ asset('images/icons/chevron-right.svg') }}"
-                                alt="Lanjut"
-                            >
-                        </span>
-
-                    </label>
-
-                    {{-- CARD VIRTUAL ACCOUNT --}}
-                    <label class="payment-option va-option">
-
-                        <input type="radio"
-                               name="payment"
-                               value="va"
-                               onchange="confirmPayment('va')">
-
-                        <div class="payment-icon">
-                            <img
-                                src="{{ asset('images/icons/wallet.svg') }}"
-                                alt="Ikon Virtual Account"
-                            >
-                        </div>
-
-                        <div class="payment-info">
-                            <strong>Virtual Account</strong>
-
-                            <small>
-                                Transfer melalui m-banking atau e-wallet
-                                ke nomor VA.
-                            </small>
-                        </div>
-
-                        <span class="payment-arrow">
-                            <img
-                                src="{{ asset('images/icons/chevron-right.svg') }}"
-                                alt="Lanjut"
-                            >
-                        </span>
-
-                    </label>
-
-                </div>
-            </div>
         </div>
     </div>
 
@@ -668,13 +365,6 @@ body {
     <div class="payment-overlay" id="qrisModal">
         <div class="payment-modal">
             @include('payment.qris-modal')
-        </div>
-    </div>
-
-    {{-- MODAL VIRTUAL ACCOUNT --}}
-    <div class="payment-overlay" id="vaModal">
-        <div class="payment-modal">
-            @include('payment.va-modal')
         </div>
     </div>
 
@@ -692,76 +382,53 @@ body {
         const quantity = @json($quantity);
         const csrfToken = @json(csrf_token());
 
-        async function showPaymentStep() {
-    const button = document.querySelector('.checkout-next');
+        // Buat pesanan, lalu tampilkan QRIS.
+        // Endpoint API pembayaran QRIS akan ditambahkan setelah kontraknya tersedia.
+        async function createOrderAndOpenQris() {
+            const button = document.querySelector('.checkout-next');
 
-    button.disabled = true;
-    button.textContent = 'MEMPROSES...';
+            if (!button || button.disabled) return;
 
-    try {
-        const response = await fetch(orderStoreUrl, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': csrfToken
-            },
-            body: JSON.stringify({
-                product_id: productId,
-                quantity: quantity
-            })
-        });
+            button.disabled = true;
+            button.textContent = 'MEMPROSES...';
 
-        const result = await response.json();
+            try {
+                const response = await fetch(orderStoreUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken
+                    },
+                    body: JSON.stringify({
+                        product_id: productId,
+                        quantity: quantity
+                    })
+                });
 
-        if (!response.ok || !result.success) {
-            if (result.error_url) {
-                window.location.href = result.error_url;
-                return;
-            }
-            throw new Error(result.message || 'Gagal membuat pesanan.');
-        }
+                const result = await response.json();
 
-        // Simpan informasi order dari backend.
-        window.currentOrder = result.data;
+                if (!response.ok || !result.success) {
+                    if (result.error_url) {
+                        window.location.href = result.error_url;
+                        return;
+                    }
 
-        document.getElementById('orderStep').classList.remove('active');
-        document.getElementById('paymentStep').classList.add('active');
+                    throw new Error(result.message || 'Gagal membuat pesanan.');
+                }
 
-        document.getElementById('checkoutTitle').textContent =
-            'Pilih metode pembayaran';
+                // Simpan data pesanan untuk digunakan saat integrasi API QRIS.
+                window.currentOrder = result.data;
 
-    } catch (error) {
-        window.location.href = @json(route('errors.pesanan-gagal'));
-        return;
-    } finally {
-        button.disabled = false;
-        button.textContent = 'LANJUT';
-    }
-}
+                // Buka QRIS langsung tanpa halaman pilihan metode pembayaran.
+                document.getElementById('qrisModal').classList.add('show');
 
-        // Kembali ke konfirmasi pesanan
-        function backToOrderStep() {
-            document.getElementById('paymentStep').classList.remove('active');
-            document.getElementById('orderStep').classList.add('active');
-
-            document.getElementById('checkoutTitle').textContent =
-                'Konfirmasi Pesanan';
-        }
-
-        // Membuka modal berdasarkan metode pembayaran
-        function confirmPayment(method) {
-            const qrisModal = document.getElementById('qrisModal');
-            const vaModal = document.getElementById('vaModal');
-
-            if (method === 'qris') {
-                vaModal.classList.remove('show');
-                qrisModal.classList.add('show');
-            }
-
-            if (method === 'va') {
-                qrisModal.classList.remove('show');
-                vaModal.classList.add('show');
+            } catch (error) {
+                console.error('Gagal membuat pesanan:', error);
+                window.location.href = @json(route('errors.pesanan-gagal'));
+            } finally {
+                button.disabled = false;
+                button.textContent = 'LANJUT';
             }
         }
 
@@ -775,10 +442,9 @@ body {
             window.location.href = catalogUrl;
         }
 
-        // Menutup modal QRIS atau VA
+        // Menutup modal QRIS
         function closeModal() {
             document.getElementById('qrisModal').classList.remove('show');
-            document.getElementById('vaModal').classList.remove('show');
         }
     </script>
 
