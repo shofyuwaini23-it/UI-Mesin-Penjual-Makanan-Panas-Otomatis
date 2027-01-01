@@ -15,34 +15,34 @@
 
     <div class="allergy-ingredients-list">
 
-        <button type="button" class="ingredient-option" data-ingredient="Kacang">
-            <span>🥜</span>
-            <span>Kacang</span>
-        </button>
-
-        <button type="button" class="ingredient-option" data-ingredient="Susu">
-            <span>🥛</span>
-            <span>Susu</span>
-        </button>
-
         <button type="button" class="ingredient-option" data-ingredient="Telur">
             <span>🥚</span>
             <span>Telur</span>
         </button>
 
-        <button type="button" class="ingredient-option" data-ingredient="Udang">
-            <span>🦐</span>
-            <span>Udang</span>
+        <button type="button" class="ingredient-option" data-ingredient="Kedelai">
+            <span>🫘</span>
+            <span>Kedelai</span>
         </button>
 
-        <button type="button" class="ingredient-option" data-ingredient="Kepiting">
-            <span>🦀</span>
-            <span>Kepiting</span>
+        <button type="button" class="ingredient-option" data-ingredient="Jagung">
+            <span>🌽</span>
+            <span>Jagung</span>
         </button>
 
-        <button type="button" class="ingredient-option" data-ingredient="Ikan">
-            <span>🐟</span>
-            <span>Ikan</span>
+        <button type="button" class="ingredient-option" data-ingredient="Kelapa">
+            <span>🥥</span>
+            <span>Kelapa</span>
+        </button>
+
+        <button type="button" class="ingredient-option" data-ingredient="Ayam">
+            <span>🍗</span>
+            <span>Ayam</span>
+        </button>
+
+        <button type="button" class="ingredient-option" data-ingredient="Daging sapi">
+            <span>🥩</span>
+            <span>Daging sapi</span>
         </button>
 
         <button type="button" class="ingredient-option" data-ingredient="Gandum">
@@ -50,9 +50,24 @@
             <span>Gandum</span>
         </button>
 
-        <button type="button" class="ingredient-option" data-ingredient="Kedelai">
-            <span>🫘</span>
-            <span>Kedelai</span>
+        <button type="button" class="ingredient-option" data-ingredient="Kacang-kacangan">
+            <span>🥜</span>
+            <span>Kacang-kacangan</span>
+        </button>
+
+        <button type="button" class="ingredient-option" data-ingredient="Udang/seafood">
+            <span>🦐</span>
+            <span>Udang/seafood</span>
+        </button>
+
+        <button type="button" class="ingredient-option" data-ingredient="Ikan">
+            <span>🐟</span>
+            <span>Ikan</span>
+        </button>
+
+        <button type="button" class="ingredient-option" data-ingredient="Beras">
+            <span>🍚</span>
+            <span>Beras</span>
         </button>
 
     </div>

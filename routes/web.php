@@ -5,6 +5,7 @@ use App\Http\Controllers\ErrorController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\RecommendationController;
 use App\Http\Controllers\PirController;
+use App\Http\Controllers\PaymentController;
 
 Route::get('/', function () {
     return redirect()->route('standby');
@@ -29,6 +30,19 @@ Route::get('/checkout/{id}', [ProductController::class, 'checkout'])
 
 Route::post('/orders', [ProductController::class, 'createOrder'])
     ->name('orders.store');
+
+// Payment API
+Route::post('/payment/checkout', [PaymentController::class, 'checkout'])
+    ->name('payment.checkout');
+
+Route::get('/payment/status', [PaymentController::class, 'status'])
+    ->name('payment.status');
+
+Route::post('/payment/simulate', [PaymentController::class, 'simulatePay'])
+    ->name('payment.simulate');
+
+Route::post('/payment/cancel', [PaymentController::class, 'cancel'])
+    ->name('payment.cancel');
 
 Route::get('/payment/processing/{id}', [ProductController::class, 'processing'])
     ->name('payment.processing');

@@ -154,19 +154,25 @@
                     </h2>
 
                     <div class="card-price">
-                        Rp{{ number_format($item['price'], 0, ',', '.') }}
-                    </div>
+    Rp{{ number_format($item['price'], 0, ',', '.') }}
+</div>
 
-                    <a
-                        class="detail-link"
-                        href="{{ route('products.show', [
-                            'id' => $item['id'],
-                            'search' => $search ?? '',
-                            'category' => $category ?? 'all'
-                        ]) }}"
-                    >
-                        Lihat Detail
-                    </a>
+@if($item['stock'] > 0)
+    <a
+        class="detail-link"
+        href="{{ route('products.show', [
+            'id' => $item['id'],
+            'search' => $search ?? '',
+            'category' => $category ?? 'all'
+        ]) }}"
+    >
+        Lihat Detail
+    </a>
+@else
+    <span class="detail-link out-of-stock">
+        Menu Habis
+    </span>
+@endif
 
                 </div>
 

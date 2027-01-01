@@ -3,18 +3,24 @@
 namespace App\Http\Controllers;
 
 use App\Services\VendingApiService;
+use App\Services\NutriRecApiService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 class ProductController extends Controller
 {
     protected VendingApiService $vendingApi;
+    protected NutriRecApiService $nutriRecApi;
 
-    public function __construct(VendingApiService $vendingApi)
-    {
+    public function __construct(
+        VendingApiService $vendingApi,
+        NutriRecApiService $nutriRecApi
+    ) {
         $this->vendingApi = $vendingApi;
+        $this->nutriRecApi = $nutriRecApi;
     }
 
     /**
@@ -49,6 +55,23 @@ class ProductController extends Controller
 
                 $productId = (int) $item['id'];
 
+$nutritionData = DB::connection('nutrirec')
+    ->table('makanan as m')
+    ->join(
+        'informasi_gizi as g',
+        'm.id_makanan',
+        '=',
+        'g.id_makanan'
+    )
+    ->where('m.nama_makanan', $item['name'])
+    ->select(
+        'g.kalori',
+        'g.karbohidrat',
+        'g.lemak',
+        'g.protein'
+    )
+    ->first();
+
                 return [
                     'id' => $productId,
                     'name' => $item['name'],
@@ -58,7 +81,12 @@ class ProductController extends Controller
                     'recommended' => $item['recommended'] ?? false,
                     'image' => $item['image'] ?? null,
                     'description' => $item['description'] ?? '',
-                    'nutrition' => null,
+                    'nutrition' => $nutritionData ? [
+    'kalori' => $nutritionData->kalori,
+    'karbohidrat' => $nutritionData->karbohidrat,
+    'lemak' => $nutritionData->lemak,
+    'protein' => $nutritionData->protein,
+] : null,
                     'stock' => (int) $stockByProduct->get($productId, 0),
                 ];
             })
@@ -119,44 +147,174 @@ private function simulateRecommendations(
         ->values();
 }
 
+
 /**
- * Menghasilkan rekomendasi makanan dalam mode simulasi.
+ * Menghasilkan rekomendasi makanan melalui NutriRec Hybrid API.
  */
+
 public function recommendationSimulation(Request $request)
 {
     $validated = $request->validate([
-        'calorie' => ['required', 'in:Rendah,Sedang,Tinggi'],
-        'nutrition' => ['required', 'in:Protein,Karbohidrat,Lemak,Seimbang'],
+        'calorie' => [
+            'required',
+            'in:Rendah,Sedang,Tinggi'
+        ],
+        'nutrition' => [
+            'required',
+            'in:Protein,Karbohidrat,Lemak,Seimbang'
+        ],
+        'has_allergy' => [
+            'required',
+            'in:Ya,Tidak'
+        ],
+        'allergy_ingredients' => [
+            'nullable',
+            'array'
+        ],
+        'allergy_ingredients.*' => [
+            'string'
+        ],
     ]);
 
     try {
-        // Ambil produk dari API.
-        $products = $this->products();
+        // 1. Ambil referensi dari NutriRec AI.
+        $reference = $this->nutriRecApi->getReferenceData();
 
-        // Pilih maksimal 3 produk berdasarkan preferensi nutrisi.
-        $recommendations = $this->simulateRecommendations(
-            $products,
-            $validated['calorie'],
-            $validated['nutrition']
+        $calorie = collect($reference['target_kalori'] ?? [])
+            ->firstWhere('nama_kategori', $validated['calorie']);
+
+        $nutrition = collect($reference['prioritas_nutrisi'] ?? [])
+            ->firstWhere('nama_prioritas', $validated['nutrition']);
+
+        if (!$calorie || !$nutrition) {
+            throw new \RuntimeException(
+                'Data referensi kalori atau nutrisi tidak ditemukan.'
+            );
+        }
+
+        // 2. Konversi pilihan alergi menjadi ID API.
+        $selectedAllergens = $validated['allergy_ingredients'] ?? [];
+
+        $allergenReferences = collect($reference['alergen'] ?? []);
+
+        $allergenIds = [];
+
+        if ($validated['has_allergy'] === 'Ya') {
+            if (empty($selectedAllergens)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Pilih minimal satu bahan alergi.',
+                ], 422);
+            }
+
+            foreach ($selectedAllergens as $name) {
+                $allergen = $allergenReferences->firstWhere(
+                    'nama_alergen',
+                    $name
+                );
+
+                if (!$allergen) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Referensi alergen tidak ditemukan: ' . $name,
+                    ], 422);
+                }
+
+                $allergenIds[] = (int) $allergen['id_alergen'];
+            }
+        }
+
+        // 3. Susun payload sesuai kontrak Hybrid API.
+        $payload = [
+            'target_kalori_id' => (int) $calorie['id_target'],
+            'prioritas_id' => (int) $nutrition['id_prioritas'],
+            'status_alergi' => $validated['has_allergy'] === 'Ya',
+            'alergen_ids' => $allergenIds,
+        ];
+
+        // 4. Minta rekomendasi dari NutriRec AI.
+        $recommendations = $this->nutriRecApi
+            ->getHybridRecommendations($payload);
+
+        // 5. Ambil produk dari Vending API.
+        $vendingProducts = collect(
+            $this->vendingApi->getProducts()
         );
 
+        // 6. Cocokkan kandidat AI dengan produk Vending API.
+        $candidates = collect($recommendations['kandidat'] ?? []);
+
+        $matchedProducts = [];
+        $unmatchedProducts = [];
+
+        foreach ($candidates as $candidate) {
+            $aiName = mb_strtolower(
+                trim($candidate['nama_makanan'] ?? '')
+            );
+
+            $vendingProduct = $vendingProducts->first(
+                function ($product) use ($aiName) {
+                    $vendingName = mb_strtolower(
+                        trim($product['name'] ?? '')
+                    );
+
+                    return $vendingName === $aiName;
+                }
+            );
+
+            if (!$vendingProduct) {
+                $unmatchedProducts[] =
+                    $candidate['nama_makanan'] ?? 'Nama tidak diketahui';
+
+                continue;
+            }
+
+            // Gabungkan data Vending API dan NutriRec AI.
+            $matchedProducts[] = array_merge($candidate, [
+                'id' => $vendingProduct['id'],
+                'name' => $vendingProduct['name'],
+                'price' => $vendingProduct['price'],
+                'image' => $vendingProduct['image'],
+                'description' => $vendingProduct['description'],
+            ]);
+        }
+
+        // 7. Kirim hasil ke JavaScript.
         return response()->json([
             'success' => true,
-            'mode' => 'simulation',
-            'message' => 'Hasil ini merupakan rekomendasi simulasi.',
-            'data' => $recommendations->values(),
+
+            'mode' => $recommendations['mode'] ?? null,
+            'version' => $recommendations['versi_model'] ?? null,
+            'dataset_version' => $recommendations['versi_dataset'] ?? null,
+            'method' => $recommendations['metode_digunakan'] ?? null,
+            'fallback' => $recommendations['fallback_digunakan'] ?? false,
+            'alpha' => $recommendations['alpha'] ?? null,
+
+            'jumlah_kandidat' => count($matchedProducts),
+            'jumlah_kandidat_api' => $recommendations['jumlah_kandidat'] ?? 0,
+
+            'message' => $recommendations['pesan_kosong'] ?? (
+                empty($matchedProducts)
+                    ? 'Belum ada produk rekomendasi yang cocok dengan katalog.'
+                    : 'Preferensi berhasil diproses oleh NutriRec.'
+            ),
+
+            'peringatan' => $recommendations['peringatan'] ?? [],
+            'produk_tidak_ditemukan' => $unmatchedProducts,
+
+            'data' => $matchedProducts,
         ]);
 
     } catch (Throwable $e) {
+
         report($e);
 
         return response()->json([
             'success' => false,
             'message' => 'Rekomendasi belum dapat ditampilkan.',
-        ], 500);
+        ], 502);
     }
 }
-
     /**
      * Mengambil produk saja untuk katalog.
      */
@@ -247,9 +405,9 @@ public function recommendationSimulation(Request $request)
     }
 
     public function index(Request $request)
-    {
-        // Katalog hanya mengambil data produk, tanpa inventory.
-        $allProducts = $this->products();
+{
+    // Katalog mengambil produk beserta stok mesin SIMULATOR.
+    $allProducts = $this->productsWithStock();
 
         $search = trim($request->query('search', ''));
         $category = $request->query('category', 'all');
@@ -346,7 +504,7 @@ public function recommendationSimulation(Request $request)
         );
 
         $total = $product['price'] * $quantity;
-        $orderNumber = 'A-024';
+        $orderNumber = session('current_payment.queue_number', 'Menunggu nomor antrean');
 
         return view('payment.processing', compact(
             'product',
@@ -368,7 +526,7 @@ public function recommendationSimulation(Request $request)
         $quantity = $this->orderQuantity($request, $product);
 
         $total = $product['price'] * $quantity;
-        $orderNumber = 'A-024';
+        $orderNumber = session('current_payment.queue_number', 'Menunggu nomor antrean');
 
         return view('products.status', compact(
             'product',
@@ -389,7 +547,13 @@ public function recommendationSimulation(Request $request)
         $quantity = $this->orderQuantity($request, $product);
 
         $total = $product['price'] * $quantity;
-        $orderNumber = 'A-024';
+        $orderNumber = session('current_payment.queue_number', 'Menunggu nomor antrean');
+
+        session()->forget([
+            'current_order',
+            'current_payment',
+            'current_payment_status',
+        ]);
 
         return view('products.finished', compact(
             'product',
@@ -399,7 +563,7 @@ public function recommendationSimulation(Request $request)
         ));
     }
     
-    /**
+/**
  * Membuat order melalui API backend.
  */
 public function createOrder(Request $request)
@@ -412,6 +576,16 @@ public function createOrder(Request $request)
     try {
         $productId = (int) $validated['product_id'];
         $quantity = (int) $validated['quantity'];
+
+        // Ambil informasi produk dari Vending API.
+        $product = $this->products()
+            ->firstWhere('id', $productId);
+
+        if (!$product) {
+            throw new \RuntimeException(
+                'Produk tidak ditemukan.'
+            );
+        }
 
         // Cari slot dengan stok yang mencukupi.
         $slot = $this->vendingApi->findAvailableSlot(
@@ -429,36 +603,47 @@ public function createOrder(Request $request)
         ]);
 
         // Simpan informasi order untuk tahap pembayaran.
+        $currentOrder = [
+            'id' => $order['id'],
+            'order_code' => $order['order_code'],
+            'status' => $order['status'],
+            'total_amount' => $order['total_amount'],
+            'product_id' => $productId,
+            'product_name' => $product['name'],
+            'quantity' => $quantity,
+        ];
+
         session([
-            'current_order' => [
-                'id' => $order['id'],
-                'order_code' => $order['order_code'],
-                'status' => $order['status'],
-                'total_amount' => $order['total_amount'],
-                'product_id' => $productId,
-                'quantity' => $quantity,
-            ],
+            'current_order' => $currentOrder,
         ]);
+
+        // Hapus transaksi pembayaran sebelumnya.
+        session()->forget('current_payment');
 
         return response()->json([
             'success' => true,
             'message' => 'Order berhasil dibuat.',
-            'data' => session('current_order'),
+            'data' => $currentOrder,
         ]);
 
     } catch (Throwable $e) {
         report($e);
 
         $message = strtolower($e->getMessage());
+
         $stockFailure = str_contains($message, 'stok')
             || str_contains($message, 'slot dengan stok');
 
         return response()->json([
             'success' => false,
-            'error_type' => $stockFailure ? 'menu_habis' : 'pesanan_gagal',
+            'error_type' => $stockFailure
+                ? 'menu_habis'
+                : 'pesanan_gagal',
+
             'error_url' => $stockFailure
                 ? route('errors.menu-habis')
                 : route('errors.pesanan-gagal'),
+
             'message' => $stockFailure
                 ? 'Menu sedang habis atau stok tidak mencukupi.'
                 : 'Pesanan gagal diproses. Silakan coba kembali.',

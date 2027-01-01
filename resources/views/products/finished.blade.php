@@ -433,6 +433,11 @@
         <h1>Pesanan selesai!</h1>
 
         <p class="description">
+            Nomor antrean Anda:
+            <strong>{{ $orderNumber ?? 'Menunggu nomor antrean' }}</strong>
+        </p>
+
+        <p class="description">
             Terima kasih. Pesanan Anda sudah berada di laci bagian bawah.
         </p>
 

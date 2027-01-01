@@ -88,12 +88,12 @@ class VendingApiService
     public function getInventory(): array
     {
         return Cache::remember(
-            'vending_inventory_machine_3',
+            'vending_inventory_machine_6',
             now()->addSeconds(30),
             function () {
                 $response = $this->client()
                     ->get('/api/v1/inventory', [
-                        'machine_id' => 3,
+                        'machine_id' => 6,
                     ])
                     ->throw();
 
@@ -116,7 +116,7 @@ public function createOrder(array $items): array
 {
     $response = $this->client()
         ->post('/api/v1/orders', [
-            'machine_id' => 3,
+            'machine_id' => 6,
             'items' => $items,
         ])
         ->throw();
@@ -130,7 +130,7 @@ public function createOrder(array $items): array
     }
 
     // Hapus cache inventory agar stok terbaru dapat diambil.
-    Cache::forget('vending_inventory_machine_3');
+    Cache::forget('vending_inventory_machine_6');
 
     return $result['data'] ?? [];
 }

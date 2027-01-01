@@ -44,6 +44,14 @@ return [
             'transaction_mode' => 'DEFERRED',
         ],
 
+'nutrirec' => [
+    'driver' => 'sqlite',
+    'database' => database_path('nutrirec-dev.db'),
+    'prefix' => '',
+    'foreign_key_constraints' => true,
+    'busy_timeout' => 5000,
+],
+
         'mysql' => [
             'driver' => 'mysql',
             'url' => env('DB_URL'),

@@ -57,14 +57,51 @@ setInterval(updateClock, 60000);
     <script src="{{ asset('js/kiosk-viewport.js') }}"></script>
 
 <script>
+
 document.addEventListener('DOMContentLoaded', function () {
 
     // Waktu tanpa gerakan sebelum kembali standby
-    const NO_MOTION_DELAY = 5000;
+    const NO_MOTION_DELAY = 10000;
 
     let noMotionStart = null;
 
+    // Elemen fitur rekomendasi AI
+    const recommendationPopup = document.getElementById('recommendationPopup');
+    const recommendationLoadingPage = document.getElementById('recommendationLoadingPage');
+    const recommendationSuccessPage = document.getElementById('recommendationSuccessPage');
+
+    // Periksa apakah pengguna sedang menggunakan rekomendasi AI
+    function isRecommendationActive() {
+
+        if (recommendationPopup?.classList.contains('show')) {
+            return true;
+        }
+
+        if (
+            recommendationLoadingPage &&
+            getComputedStyle(recommendationLoadingPage).display !== 'none'
+        ) {
+            return true;
+        }
+
+        if (
+            recommendationSuccessPage &&
+            getComputedStyle(recommendationSuccessPage).display !== 'none'
+        ) {
+            return true;
+        }
+
+        return false;
+    }
+
     async function checkPIRStatus() {
+
+        // Jangan kembalikan ke standby selama rekomendasi aktif
+        if (isRecommendationActive()) {
+            noMotionStart = null;
+            return;
+        }
+
         try {
             const response = await fetch('/pir-status', {
                 cache: 'no-store'
@@ -77,18 +114,15 @@ document.addEventListener('DOMContentLoaded', function () {
             const data = await response.json();
 
             if (data.gerakan === true) {
-                // Ada gerakan, reset hitungan
                 noMotionStart = null;
                 return;
             }
 
-            // Tidak ada gerakan
             if (noMotionStart === null) {
                 noMotionStart = Date.now();
                 return;
             }
 
-            // Sudah tidak ada gerakan selama 5 detik
             if (Date.now() - noMotionStart >= NO_MOTION_DELAY) {
                 console.log('Tidak ada gerakan. Kembali ke standby.');
 

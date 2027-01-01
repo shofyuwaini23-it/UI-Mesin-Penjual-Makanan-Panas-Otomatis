@@ -99,12 +99,11 @@ document.addEventListener('DOMContentLoaded', function () {
             document.body.classList.add('modal-open');
         }
 
-        const calorie = sessionStorage.getItem(
-            'hotmeal_target_calorie'
-        );
-
-        const nutrition = sessionStorage.getItem(
-            'hotmeal_priority_nutrition'
+        const calorie = sessionStorage.getItem('hotmeal_target_calorie');
+        const nutrition = sessionStorage.getItem('hotmeal_priority_nutrition');
+        const hasAllergy = sessionStorage.getItem('hotmeal_has_allergy');
+        const allergyIngredients = JSON.parse(
+            sessionStorage.getItem('hotmeal_allergy_ingredients') || '[]'
         );
 
         // Periksa token CSRF.
@@ -126,7 +125,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
             body: JSON.stringify({
                 calorie: calorie,
-                nutrition: nutrition
+                nutrition: nutrition,
+                has_allergy: hasAllergy,
+                allergy_ingredients: allergyIngredients
             })
         })
 
@@ -313,7 +314,7 @@ document.addEventListener('DOMContentLoaded', function () {
             );
 
             if (resultLabel) {
-                resultLabel.textContent = '✨ REKOMENDASI SIMULASI';
+                resultLabel.textContent = '✨ REKOMENDASI AI NUTRIREC';
             }
 
             // Tampilkan ringkasan preferensi.
@@ -661,32 +662,30 @@ document.addEventListener('DOMContentLoaded', function () {
 
         showRecommendationLoading();
     });
+// =====================================
+// PILIH MAKANAN DARI HASIL REKOMENDASI
+// =====================================
 
-    // =====================================
-    // PILIH MAKANAN DARI HASIL REKOMENDASI
-    // =====================================
+document.addEventListener('click', function (event) {
 
-    const resultList = document.querySelector(
-        '.recommendation-result-list'
+    const button = event.target.closest(
+        '.recommendation-select-button'
     );
 
-    if (resultList) {
+    if (!button) return;
 
-        resultList.addEventListener('click', function (event) {
+    const productId = button.dataset.productId;
 
-            const button = event.target.closest(
-                '.recommendation-select-button'
-            );
-
-            if (!button) return;
-
-            const productId = button.dataset.productId;
-
-            if (!productId) return;
-
-            window.location.href = `/products/${productId}`;
-        });
+    if (!productId) {
+        console.error('ID produk tidak ditemukan.');
+        return;
     }
+
+    console.log('Produk dipilih:', productId);
+
+    window.location.href = `/products/${encodeURIComponent(productId)}`;
+
+});
 
     // =====================================
     // MULAI TIMER

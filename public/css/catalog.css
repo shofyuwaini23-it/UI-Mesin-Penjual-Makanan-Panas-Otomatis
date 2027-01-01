@@ -1246,3 +1246,51 @@ footer.footer {
 .kiosk-screen .card-info .detail-link {
     margin-top: auto;
 }
+
+.stock-info {
+    margin: 8px 0;
+    font-size: 13px;
+    color: #17865B;
+    font-weight: 600;
+}
+
+.stock-info .out-of-stock {
+    color: #D94816;
+}
+
+.detail-link.out-of-stock {
+    display: inline-block;
+    opacity: 0.6;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+/* TOMBOL BUAT QRIS BARU */
+#qrisRetryActions {
+    width: 100%;
+    margin-top: 14px;
+}
+
+#qrisRetryButton {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    padding: 13px 16px;
+    border: none;
+    border-radius: 12px;
+    background: var(--hotmeal-primary, #F15A24);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    text-align: center;
+    cursor: pointer;
+}
+
+#qrisRetryButton:hover {
+    background: var(--hotmeal-primary-hover, #D94816);
+}
+
+#qrisRetryButton:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+}

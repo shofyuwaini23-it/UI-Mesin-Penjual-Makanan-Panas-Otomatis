@@ -378,60 +378,93 @@ body {
         const checkoutBackUrl = @json($checkoutBackUrl);
         const catalogUrl = @json($catalogUrl);
         const orderStoreUrl = @json($orderStoreUrl);
+        const paymentCheckoutUrl = @json(route('payment.checkout'));
         const productId = @json($product['id']);
         const quantity = @json($quantity);
         const csrfToken = @json(csrf_token());
 
-        // Buat pesanan, lalu tampilkan QRIS.
-        // Endpoint API pembayaran QRIS akan ditambahkan setelah kontraknya tersedia.
-        async function createOrderAndOpenQris() {
-            const button = document.querySelector('.checkout-next');
+        // Buat pesanan melalui Vending API,
+// kemudian buat transaksi QRIS melalui Payment API.
+async function createOrderAndOpenQris() {
+    const button = document.querySelector('.checkout-next');
 
-            if (!button || button.disabled) return;
+    if (!button || button.disabled) return;
 
-            button.disabled = true;
-            button.textContent = 'MEMPROSES...';
+    button.disabled = true;
+    button.textContent = 'MEMPROSES...';
 
-            try {
-                const response = await fetch(orderStoreUrl, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': csrfToken
-                    },
-                    body: JSON.stringify({
-                        product_id: productId,
-                        quantity: quantity
-                    })
-                });
+    try {
+        // TAHAP 1: Buat pesanan melalui Vending API.
+        const orderResponse = await fetch(orderStoreUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrfToken
+            },
+            body: JSON.stringify({
+                product_id: productId,
+                quantity: quantity
+            })
+        });
 
-                const result = await response.json();
+        const orderResult = await orderResponse.json();
 
-                if (!response.ok || !result.success) {
-                    if (result.error_url) {
-                        window.location.href = result.error_url;
-                        return;
-                    }
-
-                    throw new Error(result.message || 'Gagal membuat pesanan.');
-                }
-
-                // Simpan data pesanan untuk digunakan saat integrasi API QRIS.
-                window.currentOrder = result.data;
-
-                // Buka QRIS langsung tanpa halaman pilihan metode pembayaran.
-                document.getElementById('qrisModal').classList.add('show');
-
-            } catch (error) {
-                console.error('Gagal membuat pesanan:', error);
-                window.location.href = @json(route('errors.pesanan-gagal'));
-            } finally {
-                button.disabled = false;
-                button.textContent = 'LANJUT';
+        if (!orderResponse.ok || !orderResult.success) {
+            if (orderResult.error_url) {
+                window.location.href = orderResult.error_url;
+                return;
             }
+
+            throw new Error(
+                orderResult.message || 'Gagal membuat pesanan.'
+            );
         }
 
+        // Simpan informasi pesanan.
+        window.currentOrder = orderResult.data;
+
+        // TAHAP 2: Buat transaksi QRIS melalui Payment API.
+        const paymentResponse = await fetch(paymentCheckoutUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrfToken
+            }
+        });
+
+        const paymentResult = await paymentResponse.json();
+
+        if (!paymentResponse.ok || !paymentResult.success) {
+            throw new Error(
+                paymentResult.message ||
+                'Gagal membuat transaksi pembayaran.'
+            );
+        }
+
+        // Simpan informasi pembayaran.
+        window.currentPayment = paymentResult.data;
+
+        // TAHAP 3: Tampilkan modal QRIS.
+        document.getElementById('qrisModal').classList.add('show');
+
+        // Tampilkan QRIS dan informasi pembayaran dari API.
+        startQrisPayment(paymentResult.data);
+
+    } catch (error) {
+        console.error('Gagal memproses pesanan:', error);
+
+        alert(
+            error.message ||
+            'Pesanan gagal diproses. Silakan coba kembali.'
+        );
+
+    } finally {
+        button.disabled = false;
+        button.textContent = 'LANJUT';
+    }
+}
         // Tombol UBAH: kembali ke detail menu
         function editOrder() {
             window.location.href = checkoutBackUrl;
@@ -443,9 +476,22 @@ body {
         }
 
         // Menutup modal QRIS
-        function closeModal() {
-            document.getElementById('qrisModal').classList.remove('show');
-        }
+       function closeModal() {
+    const confirmClose = confirm(
+        'Tutup tampilan QRIS? Transaksi tetap aktif dan status pembayaran masih dipantau.'
+    );
+
+    if (!confirmClose) return;
+
+    document.getElementById('qrisModal').classList.remove('show');
+
+    const checkoutMessage = document.getElementById('checkoutMessage');
+
+    if (checkoutMessage) {
+        checkoutMessage.textContent =
+            'Pembayaran QRIS masih menunggu konfirmasi. Silakan selesaikan pembayaran.';
+    }
+}
     </script>
 
     <script src="{{ asset('js/kiosk-viewport.js') }}"></script>

@@ -396,7 +396,7 @@
         <section class="heading">
 
             <div class="order-number">
-                Nomor Pesanan: {{ $orderNumber ?? 'A-024' }}
+                Nomor Pesanan: {{ $orderNumber ?? 'Menunggu nomor antrean' }}
             </div>
 
             <div class="status-badge" id="statusBadge">

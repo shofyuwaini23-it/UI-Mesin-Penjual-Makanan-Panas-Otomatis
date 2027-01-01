@@ -514,125 +514,218 @@ footer.footer {
 
     <!-- TRANSISI 10 DETIK KE HALAMAN SUKSES -->
     <script>
-        window.addEventListener('DOMContentLoaded', function () {
+        
+const paymentStatusUrl = @json(route('payment.status'));
 
-            window.setTimeout(function () {
+let paymentPolling = null;
+let paymentVerified = false;
+let redirectTimer = null;
 
-                // Ubah badge menjadi transaksi berhasil
-                const badgeContainer = document.getElementById('badgeContainer');
+// Periksa status pembayaran melalui Payment API.
+async function checkPaymentStatus() {
+    if (paymentVerified) return;
 
-                if (badgeContainer) {
-                    badgeContainer.className = 'success-badge-top';
-
-                    badgeContainer.innerHTML =
-                        '<i class="fas fa-check-circle"></i> TRANSAKSI BERHASIL';
-                }
-
-                // Ubah judul halaman
-                document.getElementById('pageTitle').textContent =
-                    'Pembayaran berhasil!';
-
-                document.getElementById('pageDescription').textContent =
-                    'Terima kasih. Pesanan Anda sudah diteruskan ke mesin untuk disiapkan.';
-
-                // Ganti loading dengan ilustrasi centang baru
-                const cardContainer = document.getElementById('cardContainer');
-
-                if (cardContainer) {
-                    cardContainer.innerHTML = `
-                        <div class="success-animation">
-
-                            <svg viewBox="0 0 140 140"
-                                 class="success-illustration"
-                                 xmlns="http://www.w3.org/2000/svg">
-
-                                <!-- Lingkaran hijau mint -->
-                                <circle cx="70"
-                                        cy="70"
-                                        r="70"
-                                        fill="#DDF5EA"/>
-
-                                <!-- Garis centang -->
-                                <path class="success-check"
-                                      d="M45 73 L61 89 L94 55"
-                                      fill="none"
-                                      stroke="#29231F"
-                                      stroke-width="2.2"
-                                      stroke-linecap="round"
-                                      stroke-linejoin="round"/>
-
-                                <!-- Garis lingkaran terbuka -->
-                                <path class="success-circle-line"
-                                      d="M75 37 A34 34 0 1 0 104 71"
-                                      fill="none"
-                                      stroke="#29231F"
-                                      stroke-width="2"
-                                      stroke-linecap="round"/>
-
-                                <!-- Aksen oranye -->
-                                <path d="M33 42 L37 38"
-                                      stroke="#F4511E"
-                                      stroke-width="5"
-                                      stroke-linecap="round"/>
-
-                                <!-- Aksen kuning -->
-                                <path d="M99 36 L103 29"
-                                      stroke="#FFBD35"
-                                      stroke-width="6"
-                                      stroke-linecap="round"/>
-
-                                <!-- Aksen hijau -->
-                                <path d="M39 96 L42 102"
-                                      stroke="#15966D"
-                                      stroke-width="5"
-                                      stroke-linecap="round"/>
-
-                            </svg>
-
-                        </div>
-                    `;
-                }
-
-                // Tampilkan ringkasan pembayaran
-                document.getElementById('successSummaryHeader')
-                    .classList.remove('hidden');
-
-                // Ubah status tahap pembayaran
-                const step2 = document.getElementById('step2');
-
-                if (step2) {
-                    step2.classList.remove('active');
-                    step2.classList.add('done');
-
-                    step2.querySelector('.step-icon').innerHTML =
-                        '<i class="fas fa-check"></i>';
-                }
-
-                document.getElementById('step2Title').textContent =
-                    'Pembayaran diterima';
-
-                document.getElementById('step2Detail').textContent =
-                    '{{ $method === "va" ? "Virtual Account" : "QRIS" }} • ' +
-                    new Date().toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit'
-                    }) + ' WIB';
-
-                // Pindah otomatis ke halaman status pesanan setelah 5 detik
-                window.setTimeout(function () {
-
-                    window.location.href = @json(
-                        route('orders.status', [
-                            'id' => $product['id'],
-                            'quantity' => $quantity
-                        ])
-                    );
-
-                }, 5000);
-
-            }, 10000);
-
+    try {
+        const response = await fetch(paymentStatusUrl, {
+            method: 'GET',
+            headers: {
+                'Accept': 'application/json'
+            },
+            cache: 'no-store'
         });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(
+                result.message || 'Gagal memeriksa pembayaran.'
+            );
+        }
+
+        // Mendukung respons API yang dibungkus data.
+        const payment = result.data?.data ?? result.data;
+
+        if (!payment || !payment.status) {
+            throw new Error('Status pembayaran tidak tersedia.');
+        }
+
+        const status = String(payment.status).toLowerCase();
+
+        // PEMBAYARAN BERHASIL
+        if (status === 'paid') {
+            paymentVerified = true;
+            clearInterval(paymentPolling);
+
+            showPaymentSuccess(payment);
+            return;
+        }
+
+        // PEMBAYARAN KEDALUWARSA / DIBATALKAN / GAGAL
+        if (['expired', 'cancelled', 'failed'].includes(status)) {
+            paymentVerified = true;
+            clearInterval(paymentPolling);
+
+            showPaymentFailure(status);
+            return;
+        }
+
+        // PEMBAYARAN MASIH MENUNGGU
+        document.getElementById('processingMessage').textContent =
+            'Menunggu konfirmasi pembayaran...';
+
+        document.getElementById('step2Detail').textContent =
+            'Pembayaran belum terkonfirmasi. Mohon tunggu.';
+
+    } catch (error) {
+        console.error('Pemeriksaan pembayaran:', error);
+
+        document.getElementById('processingMessage').textContent =
+            'Menghubungkan kembali ke penyedia pembayaran...';
+
+        document.getElementById('step2Detail').textContent =
+            'Sedang mencoba memeriksa status pembayaran kembali.';
+    }
+}
+
+
+// Tampilkan halaman sukses setelah API mengonfirmasi pembayaran.
+function showPaymentSuccess(payment) {
+    const badge = document.getElementById('badgeContainer');
+
+    badge.className = 'success-badge-top';
+    badge.innerHTML =
+        '<i class="fas fa-check-circle"></i> TRANSAKSI BERHASIL';
+
+    document.getElementById('pageTitle').textContent =
+        'Pembayaran berhasil!';
+
+    document.getElementById('pageDescription').textContent =
+        'Terima kasih. Pesanan Anda sudah diteruskan ke mesin untuk disiapkan.';
+
+    // Ganti loading dengan ilustrasi centang.
+    document.getElementById('cardContainer').innerHTML = `
+        <div class="success-animation">
+            <svg viewBox="0 0 140 140"
+                 class="success-illustration"
+                 xmlns="http://www.w3.org/2000/svg">
+
+                <circle cx="70" cy="70" r="70" fill="#DDF5EA"/>
+
+                <path class="success-check"
+                      d="M45 73 L61 89 L94 55"
+                      fill="none"
+                      stroke="#29231F"
+                      stroke-width="2.2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"/>
+
+                <path class="success-circle-line"
+                      d="M75 37 A34 34 0 1 0 104 71"
+                      fill="none"
+                      stroke="#29231F"
+                      stroke-width="2"
+                      stroke-linecap="round"/>
+
+                <path d="M33 42 L37 38"
+                      stroke="#F4511E"
+                      stroke-width="5"
+                      stroke-linecap="round"/>
+
+                <path d="M99 36 L103 29"
+                      stroke="#FFBD35"
+                      stroke-width="6"
+                      stroke-linecap="round"/>
+
+                <path d="M39 96 L42 102"
+                      stroke="#15966D"
+                      stroke-width="5"
+                      stroke-linecap="round"/>
+            </svg>
+        </div>
+    `;
+
+    // Tampilkan ringkasan pembayaran.
+    document.getElementById('successSummaryHeader')
+        .classList.remove('hidden');
+
+    // Tampilkan nomor antrean dari Payment API.
+    const queueNumber = payment.queue_number || '-';
+
+    document.querySelector('.summary-order').textContent =
+        queueNumber;
+
+    // Ubah tahapan pembayaran.
+    const step2 = document.getElementById('step2');
+
+    step2.classList.remove('active');
+    step2.classList.add('done');
+
+    step2.querySelector('.step-icon').innerHTML =
+        '<i class="fas fa-check"></i>';
+
+    document.getElementById('step2Title').textContent =
+        'Pembayaran diterima';
+
+    document.getElementById('step2Detail').textContent =
+        'QRIS • ' + new Date().toLocaleTimeString('id-ID', {
+            timeZone: 'Asia/Jakarta',
+            hour: '2-digit',
+            minute: '2-digit'
+        }) + ' WIB';
+
+    // Lanjut ke halaman status pesanan.
+    redirectTimer = window.setTimeout(function () {
+        window.location.href = @json(
+            route('orders.status', [
+                'id' => $product['id'],
+                'quantity' => $quantity
+            ])
+        );
+    }, 5000);
+}
+
+
+// Tampilkan kondisi pembayaran gagal.
+function showPaymentFailure(status) {
+    const messages = {
+        expired: 'Waktu pembayaran telah berakhir.',
+        cancelled: 'Transaksi pembayaran dibatalkan.',
+        failed: 'Pembayaran gagal diproses.'
+    };
+
+    document.getElementById('badgeContainer').textContent =
+        'PEMBAYARAN TIDAK BERHASIL';
+
+    document.getElementById('pageTitle').textContent =
+        'Pembayaran belum berhasil';
+
+    document.getElementById('pageDescription').textContent =
+        messages[status] || 'Terjadi masalah pada pembayaran.';
+
+    document.getElementById('loaderAnimation').style.display = 'none';
+
+    document.getElementById('processingMessage').textContent =
+        messages[status];
+
+    document.getElementById('step2').classList.remove('active');
+
+    document.getElementById('step2Title').textContent =
+        'Pembayaran tidak berhasil';
+
+    document.getElementById('step2Detail').textContent =
+        messages[status];
+}
+
+
+// Mulai pemeriksaan saat halaman selesai dimuat.
+window.addEventListener('DOMContentLoaded', function () {
+    checkPaymentStatus();
+
+    paymentPolling = window.setInterval(
+        checkPaymentStatus,
+        3000
+    );
+});
     </script>
 </body>
 </html>
